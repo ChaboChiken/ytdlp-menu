@@ -33,6 +33,16 @@ Unpack the whole zip first, then double-click `install.bat`. It uses winget to
 install Python, yt-dlp, ffmpeg and Deno if they are missing, and needs no administrator rights. At the end, Firefox asks
 whether to add the extension.
 
+## Update
+
+**Check for updates** at the top of the panel's settings compares your version with the one on GitHub. While the
+repository is private, that needs GitHub's `gh` program, signed in with `gh auth login`.
+
+On Linux, install a new version from your clone of the repository, then restart Firefox as after the first install:
+
+    git -C ~/ytdlp-menu pull
+    ~/ytdlp-menu/install.sh
+
 ## Good to know
 
 - **Firefox says it collects browsing activity.** Mozilla requires that notice because the extension hands the video's

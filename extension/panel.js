@@ -256,6 +256,8 @@ helper.onMessage.addListener((reply) => {
   } else if (reply.action === "update") {
     if (reply.ok) updateJob = reply.id;
     else showUpdateText(reply.error, true);
+  } else if (reply.action === "extension") {
+    showExtension(reply);
   }
 });
 ask("status");
@@ -353,6 +355,38 @@ $("update").addEventListener("click", () => {
   showUpdateText("Updating…");
   ask("update");
 });
+
+// ---- Updates of this extension ----
+
+const REPO = "https://github.com/ChaboChiken/ytdlp-menu";
+const { version: ownVersion } = browser.runtime.getManifest();
+let extensionOutdated = false;
+
+function showExtensionText(text, error = false) {
+  $("extension-version").textContent = text;
+  $("extension-version").classList.toggle("error", error);
+}
+
+function showExtension({ ok, error, newest, outdated }) {
+  extensionOutdated = Boolean(ok && outdated);
+  $("check-extension").disabled = false;
+  $("check-extension").textContent = extensionOutdated ? "Open GitHub" : "Check for updates";
+  if (!ok) showExtensionText(error, true);
+  else showExtensionText(outdated ? `${newest} is available, you have ${ownVersion}` : `Up to date (${ownVersion})`);
+}
+
+// Installing needs the user's password on Linux and a signed copy on Windows, so this only leads to the new version.
+$("check-extension").addEventListener("click", async () => {
+  if (extensionOutdated) {
+    await browser.tabs.create({ url: REPO });
+    window.close();
+    return;
+  }
+  $("check-extension").disabled = true;
+  showExtensionText("Checking…");
+  ask("extension", { version: ownVersion });
+});
+showExtensionText(`Version ${ownVersion}`);
 
 // ---- Settings ----
 

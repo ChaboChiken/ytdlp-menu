@@ -189,6 +189,10 @@ button.chosen:disabled { opacity: 1; }
 .bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0; }
 .bar .icon { background: none; }
 .bar .icon:hover { background: var(--card); }
+.about { flex: 1; min-width: 0; }
+.about small { white-space: normal; line-height: 1.2; }
+.about small.error { color: var(--error); }
+#check-extension { flex: none; padding: 6px 10px; }
 h2 { font-size: 15px; font-weight: 600; }
 #settings { padding: 2px 14px 12px; }
 h3 { padding: 8px 0 2px; color: var(--accent); font-size: 11px; font-weight: 600; }
