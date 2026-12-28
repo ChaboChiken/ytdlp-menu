@@ -29,14 +29,29 @@ for command in firefox-esr firefox; do
 done
 [ -n "$firefox" ] || die "no regular Firefox found. The Snap and Flatpak versions are not supported."
 command -v python3 >/dev/null || die "python3 is missing."
-accepts() { # does this Firefox build have the given setting?
-  python3 -I - "$firefox/omni.ja" "$1" <<'PY'
-import sys, zipfile
-with zipfile.ZipFile(sys.argv[1]) as omni:
-    constants = omni.read("modules/AppConstants.sys.mjs").decode()
-sys.exit(sys.argv[2] not in constants)
+# Mozilla puts the index of this zip file at its start, which Python's own zip reader refuses.
+constants=$(python3 -I - "$firefox/omni.ja" <<'PY'
+import struct, sys, zlib
+wanted = b"modules/AppConstants.sys.mjs"
+data = open(sys.argv[1], "rb").read()
+end = data.rindex(b"PK\5\6")
+count, _, at = struct.unpack_from("<H2L", data, end + 10)
+for _ in range(count):
+    if data[at:at + 4] != b"PK\1\2":
+        sys.exit("unexpected index")
+    method, size = struct.unpack_from("<H8xL", data, at + 10)
+    name, extra, comment = struct.unpack_from("<3H", data, at + 28)
+    if data[at + 46:at + 46 + name] == wanted:
+        start = struct.unpack_from("<L", data, at + 42)[0]
+        start += 30 + sum(struct.unpack_from("<2H", data, start + 26))
+        content = data[start:start + size]
+        sys.stdout.write((zlib.decompress(content, -15) if method == 8 else content).decode())
+        sys.exit()
+    at += 46 + name + extra + comment
+sys.exit("AppConstants is missing")
 PY
-}
+) || die "could not read $firefox/omni.ja to see which extensions this Firefox accepts. Nothing was installed."
+accepts() { [[ $constants == *"$1"* ]]; } # does this Firefox build have the given setting?
 etc="/etc/$(basename "$firefox")"
 signed=$(find . -maxdepth 1 -name '*signed*.xpi' ! -name '*unsigned*' -print -quit)
 if compgen -G "$etc/*.js" >/dev/null && accepts "MOZ_UNSIGNED_SYSTEM_SCOPE: true"; then
