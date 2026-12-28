@@ -133,12 +133,16 @@ with zipfile.ZipFile(sys.argv[2], "w", zipfile.ZIP_DEFLATED) as xpi:
     for path in sorted(pathlib.Path(sys.argv[1]).iterdir()):
         xpi.write(path, path.name)
 PY
+    update=
+    if [ -e "$firefox/browser/extensions/$ID.xpi" ]; then update=yes; fi
     sudo install -D -m644 "$work/$ID.xpi" "$firefox/browser/extensions/$ID.xpi"
     echo 'pref("extensions.startupScanScopes", 4);' > "$work/ytdlp-menu.js"
     sudo install -D -m644 "$work/ytdlp-menu.js" "$firefox/browser/defaults/preferences/ytdlp-menu.js"
-    # Firefox treats this folder as its own and only starts new extensions there on the second launch.
-    echo "Done. Quit Firefox completely, open it, quit it and open it once more: the button appears the second time."
-    exit
+    if [ -z "$update" ]; then
+      # Firefox treats this folder as its own and may only start new extensions there on the second launch.
+      echo "Done. Quit Firefox completely and open it again. If the button is missing, do that once more."
+      exit
+    fi
     ;;
   signed)
     echo "Done. Firefox now asks whether to add the extension."

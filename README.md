@@ -23,8 +23,8 @@ Works with regular Firefox, version 140 or newer. Snap and Flatpak versions are 
     ./ytdlp-menu/install.sh
 
 Do not run it with sudo; it asks for your password itself. On Debian,
-Arch and CachyOS, then quit Firefox completely and open it again; on Arch and CachyOS do that twice, as the button
-appears the second time. On other systems, Firefox asks right away whether to add the extension.
+Arch and CachyOS, then quit Firefox completely and open it again. If the button is missing after the first install on
+Arch or CachyOS, do that once more. On other systems, Firefox asks right away whether to add the extension.
 
 It downloads yt-dlp and Deno from their official GitHub releases (about 90 MB), and installs ffmpeg, gifsicle, curl and
 unzip from your distribution if they are missing.
@@ -40,7 +40,7 @@ whether to add the extension.
 **Check for updates** at the top of the panel's settings compares your version with the one on GitHub. While the
 repository is private, that needs GitHub's `gh` program, signed in with `gh auth login`.
 
-On Linux, install a new version from your clone of the repository, then restart Firefox as after the first install:
+On Linux, install a new version from your clone of the repository, then quit Firefox completely and open it again:
 
     git -C ~/ytdlp-menu pull
     ~/ytdlp-menu/install.sh
