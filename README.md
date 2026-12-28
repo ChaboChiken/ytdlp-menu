@@ -50,3 +50,8 @@ whether to add the extension.
 ## Remove
 
 Linux: `./uninstall.sh`. Windows: `uninstall.bat`, then remove the extension in `about:addons`.
+
+## Credits
+
+Made by [ChaboChiken](https://github.com/ChaboChiken) and [Claude](https://claude.com/claude-code), Anthropic's AI
+assistant, which wrote the code. The downloading itself is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp).
