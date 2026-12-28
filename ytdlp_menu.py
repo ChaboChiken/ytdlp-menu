@@ -54,24 +54,39 @@ HIGHEST = ["--merge-output-format", "mp4", "--remux-video", "mp4", "-S", "res,fp
 MAX_ANIMATION = 60
 # The panel's settings and their defaults; "languages" is only used for subtitles.
 SETTINGS = {"titleOnly": False, "highest": False, "bestAudio": False, "subtitles": False, "cover": False,
-            "skipSponsors": False, "exactCuts": False, "largeWebp": False, "cookies": True}
+            "skipSponsors": False, "exactCuts": False, "largeAnimations": False, "cookies": True}
 # SponsorBlock's names for the kinds of segments the panel offers.
 SEGMENTS = ("sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "hook", "music_offtopic")
 WORK_PREFIX = ".ytdlp-menu-"
 LABELS = {"mp3": "audio from ", "gif": "GIF of ", "webp": "animated WebP of "}
-FIT_480 = "scale='min(480,iw)':'min(480,ih)':force_original_aspect_ratio=decrease:flags=lanczos"
-# ffmpeg output arguments per animation mode.
-ANIMATIONS = {
+
+
+def fit(size):
+    return f"scale='min({size},iw)':'min({size},ih)':force_original_aspect_ratio=decrease:flags=lanczos"
+
+
+def gif(fps, size, colors):
     # GIFs only shrink when pixels repeat between frames, hence the noise removal, the
-    # ordered dithering and the reduced palette. 12.5 fps is an exact GIF frame delay.
-    "gif": ["-filter_complex",
-            f"fps=12.5,{FIT_480},hqdn3d=4:4:15:15,split[a][b];"
-            "[a]palettegen=max_colors=128:stats_mode=diff[p];"
-            "[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"],
-    "webp": ["-vf", f"fps=20,{FIT_480}", "-c:v", "libwebp_anim", "-loop", "0"],
+    # ordered dithering and the reduced palette. 12.5 and 10 fps are exact GIF frame delays.
+    return ["-filter_complex",
+            f"fps={fps},{fit(size)},hqdn3d=4:4:15:15,split[a][b];"
+            f"[a]palettegen=max_colors={colors}:stats_mode=diff[p];"
+            "[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"]
+
+
+def webp(quality):
+    return ["-vf", f"fps=20,{fit(480)}", "-c:v", "libwebp_anim", "-loop", "0", "-q:v", str(quality)]
+
+
+# ffmpeg output arguments per animation mode, with the file size to expect at best compared to the first ones.
+# Only the first are used, unless the file is over the limit.
+ANIMATIONS = {
+    "gif": [(1, gif(12.5, 480, 128)), (0.75, gif(10, 480, 96)), (0.44, gif(10, 400, 96)), (0.24, gif(10, 320, 64)),
+            (0.09, gif(10, 240, 64))],
+    # Below 85, soft dark areas turn blocky.
+    "webp": [(1, webp(85)), (0.73, webp(75)), (0.61, webp(60))],
 }
-# Below 85, soft dark areas turn blocky; the lower steps only serve to stay under Discord's limit.
-WEBP_QUALITIES = (85, 75, 60)
+# Discord's, for uploads without Nitro.
 SIZE_LIMIT = 20_000_000
 
 
@@ -641,19 +656,22 @@ def fail(job, text, popup_only=""):
 def convert(job, video, mode, any_size):
     """Convert a video to a small GIF or animated WebP beside it; returns its path.
 
-    A WebP over SIZE_LIMIT is made again in lower quality, unless any_size is set.
+    One over SIZE_LIMIT is made again in lower quality, unless any_size is set.
     """
-    draft = video.with_suffix(f".draft.{mode}")
-    for quality in WEBP_QUALITIES if mode == "webp" else (None,):
-        extra = ["-q:v", str(quality)] if quality else []
-        run_ffmpeg(job, "-t", str(MAX_ANIMATION), "-i", str(video), "-an", *ANIMATIONS[mode], *extra, str(draft))
+    draft, smaller = video.with_suffix(f".draft.{mode}"), video.with_suffix(".small.gif")
+    full_size = 0
+    for share, arguments in ANIMATIONS[mode]:
+        # Saves the time for what would clearly be too big as well.
+        if full_size * share * 0.9 > SIZE_LIMIT and share != ANIMATIONS[mode][-1][0]:
+            continue
+        run_ffmpeg(job, "-t", str(MAX_ANIMATION), "-i", str(video), "-an", *arguments, str(draft))
+        if mode == "gif" and shutil.which("gifsicle"):
+            run = job.run(["gifsicle", "-O3", "--lossy=80", str(draft), "-o", str(smaller)])
+            if run.returncode == 0 and 0 < smaller.stat().st_size < draft.stat().st_size:
+                smaller.replace(draft)
         if any_size or draft.stat().st_size <= SIZE_LIMIT:
             break
-    if mode == "gif" and shutil.which("gifsicle"):
-        smaller = video.with_suffix(".small.gif")
-        run = job.run(["gifsicle", "-O3", "--lossy=80", str(draft), "-o", str(smaller)])
-        if run.returncode == 0 and 0 < smaller.stat().st_size < draft.stat().st_size:
-            draft = smaller
+        full_size = draft.stat().st_size / share
     return draft.replace(video.with_suffix(f".{mode}"))
 
 
@@ -744,7 +762,7 @@ def download(job, url, mode, profile, options):
                 notify(f"Converting to {name}", 4)
             for file in files:
                 if animation:
-                    file = convert(job, file, mode, settings["largeWebp"])
+                    file = convert(job, file, mode, settings["largeAnimations"])
                 elif cut_locally(trim):
                     job.update(stage="Trimming", percent=None)
                     file = cut(job, file, trim, settings["exactCuts"])

@@ -168,6 +168,8 @@ function showTrim(typing) {
   const applies = trimmed() && !error;
   $("main-label").textContent = applies ? "Download trimmed video" : "Download video";
   for (const note of document.querySelectorAll(".trim-note")) note.hidden = !applies;
+  // Beside the longest name, the note only fits in place of something else.
+  document.querySelector(".untrimmed").hidden = applies;
   if (player) {
     const from = Math.min(start || 0, player.duration);
     const to = Math.min(end || player.duration, player.duration);

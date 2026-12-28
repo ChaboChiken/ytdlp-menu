@@ -3,6 +3,8 @@
 Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit videos.
 
 - **Click** the button for a panel: mp4, mp4 up to 720p, mp3, animated WebP or GIF.
+- **Animated WebP** is a moving picture like a GIF, but sharper. Discord, browsers and most current apps show it. GIF and
+  WebP files are kept under 20 MB where possible, Discord's limit without Nitro; a setting turns that off.
 - **Trim** in the panel saves only a part. Pause the video where the part should start, open the panel and click "Use
   current"; do the same for the end. The times are kept while Firefox is open.
 - **The cog** in the panel opens settings: color, file names, quality, subtitles, SponsorBlock
