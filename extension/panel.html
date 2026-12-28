@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download with yt-dlp</title>
+<link rel="stylesheet" href="panel.css">
+<script src="panel.js" defer></script>
+</head>
+<body>
+<div id="download-view">
+<header>
+  <svg class="placeholder" viewBox="0 0 24 24"><path d="M9 7.5v9l7.5-4.5z"/></svg>
+  <img id="thumb" alt="" referrerpolicy="no-referrer" hidden>
+  <div class="caption">
+    <span id="site"></span>
+    <h1 id="title"></h1>
+  </div>
+  <button id="open-settings" class="icon" title="Settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path class="teeth" d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.35 5.35l2.12 2.12M16.53 16.53l2.12 2.12M5.35 18.65l2.12-2.12M16.53 7.47l2.12-2.12"/></svg>
+  </button>
+</header>
+<main>
+  <div id="jobs" hidden></div>
+  <section id="trim">
+    <button id="trim-toggle" aria-expanded="false" aria-controls="trim-body">
+      <svg viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 7.8L20 17M8.2 16.2L20 7"/></svg>
+      <span><b>Trim</b><small id="trim-summary">Whole video</small></span>
+      <svg class="chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
+    </button>
+    <div id="trim-body" hidden>
+      <div id="slider" hidden>
+        <div id="selection"></div>
+        <input type="range" id="start-slider" min="0" step="0.1" aria-label="Start">
+        <input type="range" id="end-slider" min="0" step="0.1" aria-label="End">
+      </div>
+      <div class="times">
+        <label>Start<input id="start" placeholder="0:00" autocomplete="off" spellcheck="false"></label>
+        <label>End<input id="end" placeholder="end" autocomplete="off" spellcheck="false"></label>
+        <button class="small" data-now="start" hidden>Use current</button>
+        <button class="small" data-now="end" hidden>Use current</button>
+      </div>
+      <button id="trim-clear" class="link">Use the whole video</button>
+    </div>
+  </section>
+  <button class="primary" data-mode="mp4" autofocus>
+    <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+    <span><b id="main-label">Download video</b><small>mp4, best quality</small></span>
+  </button>
+  <div class="grid">
+    <button data-mode="mp4-720">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2.5"/><path d="M15 11l6-3.5v9L15 13"/></svg>
+      <span><b>Smaller <i class="trim-note" hidden>(Trimmed)</i></b><small>mp4, up to 720p</small></span>
+    </button>
+    <button data-mode="mp3">
+      <svg viewBox="0 0 24 24"><path d="M9 17.5V5.5l11-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/></svg>
+      <span><b>Audio <i class="trim-note" hidden>(Trimmed)</i></b><small>mp3</small></span>
+    </button>
+    <button data-mode="webp">
+      <svg viewBox="0 0 24 24"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM19 16v5M16.5 18.5h5"/></svg>
+      <span><b>WebP <i class="trim-note" hidden>(Trimmed)</i></b><small>silent, max 60 s</small></span>
+    </button>
+    <button data-mode="gif">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7.5 5v14M16.5 5v14M3 12h4.5M16.5 12H21"/></svg>
+      <span><b>GIF <i class="trim-note" hidden>(Trimmed)</i></b><small>silent, max 60 s</small></span>
+    </button>
+  </div>
+  <p id="status" role="status">Follows Firefox’s download settings</p>
+</main>
+</div>
+
+<div id="settings-view" hidden>
+<div class="bar">
+  <button id="close-settings" class="icon" title="Back" aria-label="Back">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+  </button>
+  <h2>Settings</h2>
+</div>
+<form id="settings">
+  <h3>Appearance</h3>
+  <div class="row">
+    <label for="open-color"><span><b>Color</b><small>For the panel and the address bar icon</small></span></label>
+    <button type="button" id="open-color" class="swatch" title="Change the color"></button>
+  </div>
+  <h3>Files</h3>
+  <label><span><b>Title-only file names</b><small>Leaves out the video’s ID in brackets</small></span><input type="checkbox" name="titleOnly"></label>
+  <label><span><b>Cover image and details</b><small>Adds thumbnail, author and date</small></span><input type="checkbox" name="cover"></label>
+  <h3>Quality</h3>
+  <label><span><b>Highest resolution</b><small>Up to 4K or 8K; some devices can’t play these</small></span><input type="checkbox" name="highest"></label>
+  <label><span><b>Best mp3 quality</b><small>Files are about twice as big</small></span><input type="checkbox" name="bestAudio"></label>
+  <label><span><b>Exact cuts</b><small>If trimmed videos start wrong; much slower</small></span><input type="checkbox" name="exactCuts"></label>
+  <h3>Video</h3>
+  <label><span><b>Include subtitles <i class="no-trim">Not when trimming</i></b><small>In your languages, if the video has any</small></span><input type="checkbox" name="subtitles"></label>
+  <div class="row">
+    <label for="skipSponsors"><span><b>SponsorBlock <i class="no-trim">Not when trimming</i></b><small>Cuts or mutes parts of YouTube videos</small></span></label>
+    <button type="button" id="open-segments" class="icon" title="Choose what to cut or mute" aria-label="Choose what to cut or mute">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path class="teeth" d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.35 5.35l2.12 2.12M16.53 16.53l2.12 2.12M5.35 18.65l2.12-2.12M16.53 7.47l2.12-2.12"/></svg>
+    </button>
+    <input type="checkbox" id="skipSponsors" name="skipSponsors">
+  </div>
+  <h3>yt-dlp</h3>
+  <label><span><b>Use my Firefox logins</b><small>Reddit and some videos need this</small></span><input type="checkbox" name="cookies" data-default="on"></label>
+  <div class="row">
+    <label for="update"><span><b>Update yt-dlp</b><small id="version">Checking for a newer version…</small></span></label>
+    <button type="button" id="update" class="small" hidden>Update</button>
+  </div>
+</form>
+</div>
+
+<div id="color-view" hidden>
+<div class="bar">
+  <button id="close-color" class="icon" title="Back" aria-label="Back">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+  </button>
+  <h2>Color</h2>
+</div>
+<div id="colors">
+  <div id="swatches"></div>
+  <label>Any other color<input type="range" id="hue" min="0" max="359"></label>
+  <div class="sample" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+    <span><b>Preview</b><small>This is how buttons will look</small></span>
+  </div>
+</div>
+</div>
+
+<div id="segments-view" hidden>
+<div class="bar">
+  <button id="close-segments" class="icon" title="Back" aria-label="Back">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+  </button>
+  <h2>SponsorBlock</h2>
+</div>
+<form id="segments"></form>
+<p id="segments-note">Cut removes a part from the file. Mute keeps the picture without the sound.</p>
+</div>
+</body>
+</html>

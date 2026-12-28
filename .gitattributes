@@ -1,0 +1,4 @@
+# Windows only runs batch files reliably with these line endings.
+*.bat -text
+*.sh text eol=lf
+*.py text eol=lf

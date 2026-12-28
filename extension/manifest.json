@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "name": "Download with yt-dlp",
+  "description": "Download YouTube, Twitter/X and Reddit videos with yt-dlp from a link's right-click menu or the address bar.",
+  "version": "1.12",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ytdlp-menu@local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "browsingActivity"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "menus",
+    "nativeMessaging",
+    "notifications",
+    "storage"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "icons": {
+    "48": "icon.svg"
+  },
+  "page_action": {
+    "default_icon": "icon.svg",
+    "default_title": "Download with yt-dlp (middle-click: mp4 right away)",
+    "show_matches": [
+      "*://*.youtube.com/watch*",
+      "*://*.youtube.com/shorts/*",
+      "*://*.youtube.com/live/*",
+      "*://*.twitter.com/*/status/*",
+      "*://*.x.com/*/status/*",
+      "*://*.reddit.com/r/*/comments/*",
+      "*://*.reddit.com/user/*/comments/*",
+      "*://*.reddit.com/r/*/s/*"
+    ],
+    "default_popup": "panel.html"
+  }
+}

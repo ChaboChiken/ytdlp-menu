@@ -1,0 +1,52 @@
+# Download with yt-dlp, for Firefox
+
+Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit videos.
+
+- **Click** the button for a panel: mp4, mp4 up to 720p, mp3, animated WebP or GIF.
+- **Trim** in the panel saves only a part. Pause the video where the part should start, open the panel and click "Use
+  current"; do the same for the end. The times are kept while Firefox is open.
+- **The cog** in the panel opens settings: color, file names, quality, subtitles, SponsorBlock
+  and more.
+- **Running downloads** show their progress in the panel, with a button to cancel. They continue when it is closed.
+- **Middle-click** the button to download the mp4 right away.
+- **Right-click** a video link for "Download with yt-dlp (mp4)".
+
+Files go where Firefox saves downloads, and it asks for a folder if Firefox is set to always ask.
+
+## Install on Linux
+
+Works with regular Firefox, version 140 or newer. Snap and Flatpak versions are not supported.
+
+    unzip ytdlp-menu-*.zip
+    ./ytdlp-menu/install.sh
+
+Do not run it with sudo; it asks for your password itself. On Debian,
+Arch and CachyOS, then quit Firefox completely and open it again; on Arch and CachyOS do that twice, as the button
+appears the second time. On other systems, Firefox asks right away whether to add the extension.
+
+It downloads yt-dlp and Deno from their official GitHub releases (about 90 MB), and installs ffmpeg, gifsicle, curl and
+unzip from your distribution if they are missing.
+
+## Install on Windows 10 or 11
+
+Unpack the whole zip first, then double-click `install.bat`. It uses winget to
+install Python, yt-dlp, ffmpeg and Deno if they are missing, and needs no administrator rights. At the end, Firefox asks
+whether to add the extension.
+
+## Good to know
+
+- **Firefox says it collects browsing activity.** Mozilla requires that notice because the extension hands the video's
+  address to the helper on your own PC. Nothing is sent to the people who made it.
+- **It uses your Firefox logins.** yt-dlp reads your Firefox cookies, so downloads run as your YouTube, Twitter/X or
+  Reddit account. Very heavy use can get an account restricted.
+- **Downloads stopped working?** Sites change often. Click **Update** in the panel's settings, or update yt-dlp by hand:
+  - Linux: `~/.local/bin/yt-dlp -U; ~/.local/bin/yt-dlp-standalone -U`
+  - Windows: `winget upgrade yt-dlp.yt-dlp`
+- **Still failing?** This file shows what went wrong last time:
+  - Linux: `~/.local/state/ytdlp-menu.log`
+  - Windows: `%LOCALAPPDATA%\ytdlp-menu\last-download.log`
+- **Popups on Linux** need kdialog (KDE) or notify-send. Choosing a folder needs kdialog or zenity.
+
+## Remove
+
+Linux: `./uninstall.sh`. Windows: `uninstall.bat`, then remove the extension in `about:addons`.
