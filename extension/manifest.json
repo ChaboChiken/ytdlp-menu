@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Download with yt-dlp",
   "description": "Download YouTube, Twitter/X and Reddit videos with yt-dlp from a link's right-click menu or the address bar.",
-  "version": "1.13",
+  "version": "1.14",
   "browser_specific_settings": {
     "gecko": {
       "id": "ytdlp-menu@local",
