@@ -77,7 +77,6 @@
   <button type="button" id="check-extension" class="small">Check for updates</button>
 </div>
 <form id="settings">
-  <h3>Appearance</h3>
   <div class="row">
     <label for="open-color"><span><b>Color</b><small>For the panel and the address bar icon</small></span></label>
     <button type="button" id="open-color" class="swatch" title="Change the color"></button>
@@ -85,12 +84,12 @@
   <h3>Files</h3>
   <label><span><b>Title-only file names</b><small>Leaves out the video’s ID in brackets</small></span><input type="checkbox" name="titleOnly"></label>
   <label><span><b>Cover image and details</b><small>Adds thumbnail, author and date</small></span><input type="checkbox" name="cover"></label>
-  <h3>Quality</h3>
+  <label><span><b>Include subtitles <i class="no-trim">Not when trimming</i></b><small>In your languages, if the video has any</small></span><input type="checkbox" name="subtitles"></label>
+  <h3>Quality and cuts</h3>
   <label><span><b>Highest resolution</b><small>Up to 4K or 8K; some devices can’t play these</small></span><input type="checkbox" name="highest"></label>
   <label><span><b>Best mp3 quality</b><small>Files are about twice as big</small></span><input type="checkbox" name="bestAudio"></label>
+  <label><span><b>Large WebP files</b><small>Full quality, even over Discord’s free 20 MB</small></span><input type="checkbox" name="largeWebp"></label>
   <label><span><b>Exact cuts</b><small>If trimmed videos start wrong; much slower</small></span><input type="checkbox" name="exactCuts"></label>
-  <h3>Video</h3>
-  <label><span><b>Include subtitles <i class="no-trim">Not when trimming</i></b><small>In your languages, if the video has any</small></span><input type="checkbox" name="subtitles"></label>
   <div class="row">
     <label for="skipSponsors"><span><b>SponsorBlock <i class="no-trim">Not when trimming</i></b><small>Cuts or mutes parts of YouTube videos</small></span></label>
     <button type="button" id="open-segments" class="icon" title="Choose what to cut or mute" aria-label="Choose what to cut or mute">

@@ -54,7 +54,7 @@ HIGHEST = ["--merge-output-format", "mp4", "--remux-video", "mp4", "-S", "res,fp
 MAX_ANIMATION = 60
 # The panel's settings and their defaults; "languages" is only used for subtitles.
 SETTINGS = {"titleOnly": False, "highest": False, "bestAudio": False, "subtitles": False, "cover": False,
-            "skipSponsors": False, "exactCuts": False, "cookies": True}
+            "skipSponsors": False, "exactCuts": False, "largeWebp": False, "cookies": True}
 # SponsorBlock's names for the kinds of segments the panel offers.
 SEGMENTS = ("sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "hook", "music_offtopic")
 WORK_PREFIX = ".ytdlp-menu-"
@@ -638,13 +638,16 @@ def fail(job, text, popup_only=""):
     notify(text + popup_only, 15)
 
 
-def convert(job, video, mode):
-    """Convert a video to a small GIF or animated WebP beside it; returns its path."""
+def convert(job, video, mode, any_size):
+    """Convert a video to a small GIF or animated WebP beside it; returns its path.
+
+    A WebP over SIZE_LIMIT is made again in lower quality, unless any_size is set.
+    """
     draft = video.with_suffix(f".draft.{mode}")
     for quality in WEBP_QUALITIES if mode == "webp" else (None,):
         extra = ["-q:v", str(quality)] if quality else []
         run_ffmpeg(job, "-t", str(MAX_ANIMATION), "-i", str(video), "-an", *ANIMATIONS[mode], *extra, str(draft))
-        if draft.stat().st_size <= SIZE_LIMIT:
+        if any_size or draft.stat().st_size <= SIZE_LIMIT:
             break
     if mode == "gif" and shutil.which("gifsicle"):
         smaller = video.with_suffix(".small.gif")
@@ -741,7 +744,7 @@ def download(job, url, mode, profile, options):
                 notify(f"Converting to {name}", 4)
             for file in files:
                 if animation:
-                    file = convert(job, file, mode)
+                    file = convert(job, file, mode, settings["largeWebp"])
                 elif cut_locally(trim):
                     job.update(stage="Trimming", percent=None)
                     file = cut(job, file, trim, settings["exactCuts"])
