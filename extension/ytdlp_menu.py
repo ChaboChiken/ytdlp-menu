@@ -42,7 +42,7 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 # To be raised with every released change to this file. The panel offers to update an installed copy with a lower number
 # to the one that comes with the extension.
-HELPER = 6
+HELPER = 7
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it", "instagram.com", "tiktok.com")
