@@ -4,10 +4,6 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
 $signed = Get-ChildItem -Filter '*signed*.xpi' | Where-Object Name -notlike '*unsigned*' | Select-Object -First 1
-if (-not $signed) {
-    Write-Host 'This package has no signed copy of the extension, and Firefox on Windows needs one. Nothing was installed.'
-    exit 1
-}
 $firefox = foreach ($root in 'HKCU:', 'HKLM:') {
     $key = "$root\Software\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe"
     if (Test-Path $key) { (Get-ItemProperty $key).'(default)' }
@@ -66,5 +62,21 @@ $key = 'HKCU:\Software\Mozilla\NativeMessagingHosts\ytdlp_menu'
 New-Item -Path $key -Force | Out-Null
 Set-Item -Path $key -Value "$target\ytdlp_menu.json"
 
+if (-not $signed) {
+    # For the editions that can be told to accept it: Developer Edition, Nightly and ESR.
+    Remove-Item ytdlp-menu-unsigned.* -Force
+    Compress-Archive -Path extension\* -DestinationPath ytdlp-menu-unsigned.zip
+    Rename-Item ytdlp-menu-unsigned.zip ytdlp-menu-unsigned.xpi
+    Write-Host @"
+
+The helper is installed, but this folder has no copy of the extension signed by Mozilla.
+The normal Firefox for Windows only keeps signed extensions. To use this one until you quit Firefox:
+  1. Open about:debugging#/runtime/this-firefox in Firefox.
+  2. Click "Load Temporary Add-on" and choose this file:
+     $PSScriptRoot\extension\manifest.json
+README.md explains the permanent ways.
+"@
+    exit
+}
 Write-Host 'Done. Firefox now asks whether to add the extension.'
 Start-Process $firefox -ArgumentList "`"$($signed.FullName)`""

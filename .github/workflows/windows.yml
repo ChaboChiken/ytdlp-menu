@@ -1,0 +1,28 @@
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: [extension/**, ytdlp_menu.py, install.ps1, "*.bat", tests/windows*, .github/workflows/windows.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install as a user would
+        shell: cmd
+        run: install.bat < nul
+      - name: Test
+        shell: cmd
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -m pip install --quiet selenium setuptools wheel
+          python tests\windows_test.py
+      - name: Uninstall
+        shell: cmd
+        run: |
+          uninstall.bat < nul
+          if exist "%LOCALAPPDATA%\ytdlp-menu" exit /b 1
