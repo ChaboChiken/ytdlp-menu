@@ -57,17 +57,22 @@ def install_stand_in():
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=20:d=4",
                     "-f", "lavfi", "-i", "sine=d=4", "-c:v", "libx264", "-c:a", "aac", clip], check=True)
     (folder / "standin.py").write_text(f'''
-import shutil, subprocess, sys, time
+import json, shutil, subprocess, sys, time
 def main():
     a = sys.argv
     if "--version" in a:
         return print("2020.01.01")
+    if "--flat-playlist" in a:
+        ids = ["firstvideo1", "brokenvideo", "lastvideo_3"]
+        return print(json.dumps({{"title": "List: a/b?", "entries": [{{"id": i, "title": "x"}} for i in ids]}}))
+    if "broken" in a[-1]:
+        sys.exit("ERROR: broken")
     if "slow" in a[-1]:
         print("progress:downloading|10|100|NA|avc1", flush=True)
         subprocess.run([sys.executable, "-c", "import time; time.sleep(77)"])
     if "late" in a[-1]:
         time.sleep(8)
-    file = a[a.index("-P") + 1] + "\\\\T\\u00ebst \\u65e5\\u672c [" + a[-1][-4:] + "].mp4"
+    file = a[a.index("-P") + 1] + "\\\\T\\u00ebst \\u65e5\\u672c [" + (a[-1][-11:] if "video" in a[-1] else a[-1][-4:]) + "].mp4"
     shutil.copy({str(clip)!r}, file)
     sys.stdout.reconfigure(encoding="utf-8")
     print('title:"T\\u00ebst \\u65e5\\u672c"')
@@ -168,6 +173,14 @@ def test_downloads():
         check(f"{mode} download", job.get("state") == "done" and found, (job, found))
     kinds = ask({"action": "stats"})["kinds"]
     check("statistics", kinds.get("gif", [0])[0] == 1 and kinds.get("webp", [0])[0] == 1 and kinds["video"][1] > 0, kinds)
+    playlist = {"url": VIDEO + "firstvideo1&list=PLtest", "mode": "mp4", "playlist": True}
+    job = finish(ask(playlist)["id"])
+    found = sorted(path.name for path in (DOWNLOADS / "List_ a_b_").glob("*"))
+    check("playlist", job.get("state") == "done" and "2 videos" in job["stage"] and "1 failed" in job["stage"]
+          and [name[:5] for name in found] == ["01 - ", "03 - "], (job, found))
+    job = finish(ask(playlist)["id"])
+    check("playlist again skips what is there", "2 already there" in job.get("stage", ""), job)
+    kinds = ask({"action": "stats"})["kinds"]
     reply = ask({"url": VIDEO + "slow", "mode": "mp4"})
     time.sleep(5)
     status = ask({"action": "status"})["jobs"]

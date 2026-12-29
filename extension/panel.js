@@ -249,10 +249,12 @@ const ask = (action, details = {}) => { try { helper.postMessage({ action, ...de
 const closed = new Set();
 let updateJob = null;
 // Firefox updates the extension by itself, but not the helper. This is the HELPER number in ytdlp_menu.py.
-const NEEDED_HELPER = 3;
+const NEEDED_HELPER = 4;
 
 helper.onMessage.addListener((reply) => {
   if (reply.action === "status" && reply.ok) {
+    // An older one would only download the video itself.
+    if (reply.helper >= 4) showPlaylist();
     if ((reply.helper ?? 0) < NEEDED_HELPER && IDLE !== OLD_HELPER) {
       if ($("status").textContent === IDLE) showStatus(OLD_HELPER);
       IDLE = OLD_HELPER;
@@ -560,6 +562,32 @@ $("segments").addEventListener("change", (event) => {
 });
 for (const id of ["settings", "segments"]) $(id).addEventListener("submit", (event) => event.preventDefault());
 
+// ---- Playlists ----
+
+// Mixes are left out: YouTube makes them up endlessly. The helper has the same rule.
+function hasPlaylist(address) {
+  const url = new URL(address);
+  return url.hostname.endsWith("youtube.com") && /^(?!RD(?!CLAK))[\w-]{2,64}$/.test(url.searchParams.get("list") ?? "");
+}
+
+// Runs in the page: how many videos the playlist beside the video has, such as from "3 / 25".
+function findPlaylistSize() {
+  const text = document.querySelector("ytd-watch-flexy:not([hidden]) ytd-playlist-panel-renderer:not([hidden]) .index-message")?.textContent;
+  return text?.match(/\/\s*(\d[\d.,\s]*)/)?.[1].trim();
+}
+
+let playlistShown = false;
+async function showPlaylist() {
+  if (playlistShown) return;
+  playlistShown = true;
+  const tab = await currentTab;
+  if (!hasPlaylist(tab.url)) return;
+  document.body.classList.add("playlist");
+  for (const button of document.querySelectorAll("[data-playlist]")) button.hidden = false;
+  const [size] = await browser.tabs.executeScript(tab.id, { code: `(${findPlaylistSize})()` }).catch(() => []);
+  if (size) $("playlist-size").textContent = ` · ${size} videos`;
+}
+
 // ---- Video and downloads ----
 
 currentTab.then((tab) => {
@@ -574,7 +602,9 @@ currentTab.then((tab) => {
 
 for (const button of buttons) {
   button.addEventListener("click", async () => {
-    const problem = trimError(button.dataset.mode);
+    // Trimming is for the open video only.
+    const playlist = "playlist" in button.dataset;
+    const problem = !playlist && trimError(button.dataset.mode);
     if (problem) {
       openTrim(true);
       showStatus(problem, "error");
@@ -587,7 +617,8 @@ for (const button of buttons) {
     const error = await browser.runtime.sendMessage({
       url,
       mode: button.dataset.mode,
-      trim: trimmed() ? { ...trim, duration: player?.duration ?? null } : null,
+      playlist,
+      trim: trimmed() && !playlist ? { ...trim, duration: player?.duration ?? null } : null,
     });
     if (error) {
       showStatus(error, "error");

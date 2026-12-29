@@ -3,7 +3,7 @@
 import compileall, configparser, contextlib, html, json, math, os, re, secrets, shutil, signal, struct, subprocess, sys, tempfile
 import threading, time, urllib.request, zipfile
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 WINDOWS = sys.platform == "win32"
 HOME = Path.home()
@@ -40,7 +40,7 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 
 # Raised whenever the extension needs something new from this file; panel.js has the number it needs.
-HELPER = 3
+HELPER = 4
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it")
@@ -101,6 +101,14 @@ class Cancelled(Exception):
     pass
 
 
+class Failed(Exception):
+    """Carries the text for the panel, and optionally more for the popup."""
+
+    def __init__(self, text, popup_only=""):
+        super().__init__(text)
+        self.popup_only = popup_only
+
+
 class Job:
     """A running download or update, which the panel can follow and cancel through files in JOBS.
 
@@ -110,6 +118,8 @@ class Job:
     def __init__(self, job_id, mode):
         self.path = JOBS / f"{job_id}.json"
         self.data = {"id": job_id, "mode": mode, "state": "running", "stage": "Starting", "started": time.time()}
+        # Which one of a playlist is being downloaded.
+        self.position = ""
         self.cancelled = False
         self.child = None
         self.lock = threading.Lock()
@@ -127,6 +137,10 @@ class Job:
                 pass
 
     def update(self, **changes):
+        if self.position:
+            changes.pop("title", None)  # that of the playlist stays
+            if "stage" in changes:
+                changes["stage"] = f"{self.position} · {changes['stage']}"
         self.data = {**self.data, **changes}
 
     def end(self, state, text):
@@ -608,28 +622,27 @@ def ytdlp_version(command):
 
 
 def fetch(job, url, arguments, folder, cookies, length):
-    """Run yt-dlp, retrying once; reports failure but not success."""
+    """Run yt-dlp, retrying once; raises Failed if that does not help."""
     # Cookies first: on VPN addresses bot checks block anonymous requests.
     run = run_ytdlp(job, url, arguments, folder, length, *(["--cookies-from-browser", "firefox"] if cookies else []))
     first = run
     silent = "unable to obtain file audio codec" in run.stderr
     if run.returncode != 0 and not silent and cookies:
-        notify("Download failed, retrying without cookies", 4)
+        if not job.position:
+            notify("Download failed, retrying without cookies", 4)
         job.update(stage="Trying again", percent=None)
         run = run_ytdlp(job, url, arguments, folder, length)
     if run.returncode == 0:
         return run
     if silent:
-        fail(job, "This video has no sound, so there is no mp3 to save.")
+        raise Failed("This video has no sound, so there is no mp3 to save.")
     elif not cookies and re.search(r"cookies|sign in|log ?in|blocked", run.stderr, re.I):
-        fail(job, "The site wants a login. Turn on “Use my Firefox logins” in the panel’s settings.")
-    else:
-        # The try with cookies says more than the anonymous one, which often just asks to sign in.
-        errors = [l for l in first.stderr.splitlines() if l.startswith("ERROR")]
-        advice = (" A newer yt-dlp is available: updating it in the panel’s settings may help."
-                  if version_status()["outdated"] else "")
-        fail(job, f"Download failed.{advice} {errors[-1] if errors else ''}", f" (log: {LOG})")
-    return run
+        raise Failed("The site wants a login. Turn on “Use my Firefox logins” in the panel’s settings.")
+    # The try with cookies says more than the anonymous one, which often just asks to sign in.
+    errors = [l for l in first.stderr.splitlines() if l.startswith("ERROR")]
+    advice = (" A newer yt-dlp is available: updating it in the panel’s settings may help."
+              if not job.position and version_status()["outdated"] else "")
+    raise Failed(f"Download failed.{advice} {errors[-1] if errors else ''}", f" (log: {LOG})")
 
 
 def fail(job, text, popup_only=""):
@@ -685,13 +698,13 @@ def run_ffmpeg(job, *arguments):
     job.run(["ffmpeg", "-v", "error", "-y", "-protocol_whitelist", "file", *arguments]).check_returncode()
 
 
-def deliver(path, folder, title_only):
+def deliver(path, folder, title_only, prefix=""):
     """Move a finished file to the download folder; returns where it went."""
-    name = path.name
+    name = prefix + path.name
     if not title_only:
         return shutil.move(path, Path(folder) / name)
     # Different videos can share a title, so an existing file is never replaced.
-    stem = re.sub(r" \[[^\[\]]*\]$", "", path.stem)
+    stem = prefix + re.sub(r" \[[^\[\]]*\]$", "", path.stem)
     target, number = Path(folder) / f"{stem}{path.suffix}", 2
     while target.exists():
         target, number = Path(folder) / f"{stem} ({number}){path.suffix}", number + 1
@@ -761,7 +774,13 @@ def reset_stats():
     return {"ok": True, **read_stats()}
 
 
+def videos_text(number):
+    return f"{number} video{'' if number == 1 else 's'}"
+
+
 def size_text(size):
+    if size >= 999_950_000:
+        return f"{size / 1e9:.1f} GB"
     return f"{size / 1e6:.1f} MB" if size >= 999_500 else f"{max(1, round(size / 1000))} KB"
 
 
@@ -777,34 +796,42 @@ def remove_leftovers(folder):
 
 def download(job, url, mode, profile, options):
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    settings, trim = options["settings"], options["trim"]
     folder = target_folder(profile)
     if folder is None:
         raise Cancelled
     # Only for this user: it shows what was downloaded.
     LOG.unlink(missing_ok=True)
     LOG.touch(mode=0o600)
+    remove_leftovers(folder)
+    if options["playlist"]:
+        download_playlist(job, options["playlist"], mode, folder, options["settings"])
+        return
+    trim = options["trim"]
+    notify(f"Downloading {'part of ' if trim else ''}{LABELS.get(mode, '')}{url}", 4)
+    done = save(job, url, mode, folder, options["settings"], trim)
+    size = size_text(sum(map(os.path.getsize, done)))
+    job.end("done", f"Finished, {size}")
+    notify(f"Finished: {os.path.basename(done[-1])}" + (f" ({size})" if mode in ANIMATIONS else ""), 8)
+
+
+def save(job, url, mode, folder, settings, trim=None, prefix=""):
+    """Download the video or videos at this address into the folder; returns the files."""
     animation = mode in ANIMATIONS
     if animation and trim:
         trim["end"] = min(trim["end"] or math.inf, trim["start"] + MAX_ANIMATION)
     end = trim and (trim["end"] or trim["duration"])
     length = end - trim["start"] if end else None
-    notify(f"Downloading {'part of ' if trim else ''}{LABELS.get(mode, '')}{url}", 4)
     arguments = ytdlp_arguments(url, mode, settings, trim)
     mutes = segments_to("mute", url, mode, settings, trim)
     name = {"gif": "GIF", "webp": "animated WebP"}.get(mode)
-    remove_leftovers(folder)
     # Beside the target, so that finished files only need renaming; animations are small.
     with tempfile.TemporaryDirectory(prefix=WORK_PREFIX, dir=None if animation else folder,
                                      ignore_cleanup_errors=True) as work:
         run = fetch(job, url, arguments, work, settings["cookies"], length)
-        if run.returncode != 0:
-            return
         files = [Path(file) for file in printed(run, "file")]
         if not files:
-            fail(job, f"No {name} made: the video is live or longer than {MAX_ANIMATION} seconds. "
-                      "Trim it in the panel first." if name else "Nothing was downloaded.")
-            return
+            raise Failed(f"No {name} made: the video is live or longer than {MAX_ANIMATION} seconds. "
+                         "Trim it in the panel first." if name else "Nothing was downloaded.")
         ranges = marked_ranges(run, mutes)
         done = []
         try:
@@ -822,21 +849,93 @@ def download(job, url, mode, profile, options):
                     file = mute(job, file, ranges, settings["bestAudio"])
                 if job.cancelled:
                     raise Cancelled
-                done.append(deliver(file, folder, settings["titleOnly"]))
+                done.append(deliver(file, folder, settings["titleOnly"], prefix))
         except (OSError, subprocess.CalledProcessError) as error:
             detail = getattr(error, "stderr", None) or str(error)
             with LOG.open("a", encoding="utf-8") as log:
                 log.write(f"processing failed\n{detail}\n")
-            fail(job, f"The download could not be {'converted' if animation else 'finished'}.", f" (log: {LOG})")
-            return
+            raise Failed(f"The download could not be {'converted' if animation else 'finished'}.", f" (log: {LOG})")
     try:
         count(url, mode, done)
     except Exception as error:  # The download itself has worked, so this must not make it look failed.
         with LOG.open("a", encoding="utf-8") as log:
             log.write(f"not counted in the statistics: {error!r}\n")
-    size = size_text(sum(map(os.path.getsize, done)))
-    job.end("done", f"Finished, {size}")
-    notify(f"Finished: {os.path.basename(done[-1])}" + (f" ({size})" if animation else ""), 8)
+    return done
+
+
+def playlist_of(url):
+    """The id of the YouTube playlist in an address, or None. Mixes are left out: YouTube makes them up endlessly."""
+    if not on_site(url, "youtube.com"):
+        return None
+    playlist = parse_qs(urlsplit(url).query).get("list", [""])[0]
+    if not re.fullmatch(r"[\w-]{2,64}", playlist, re.A) or re.match("RD(?!CLAK)", playlist):
+        return None
+    return playlist
+
+
+def playlist_contents(job, playlist, cookies):
+    """The title of a playlist and the ids of its videos."""
+    url = f"https://www.youtube.com/playlist?list={playlist}"
+    for extra in ([["--cookies-from-browser", "firefox"]] if cookies else []) + [[]]:
+        run = job.run([*ytdlp_command(url), "--flat-playlist", "--dump-single-json", "--force-ipv4",
+                       "--encoding", "utf-8", *extra, "--", url])
+        with LOG.open("a", encoding="utf-8") as log:
+            log.write(f"{url}\nexit code {run.returncode}\n{run.stderr}\n")
+        try:
+            data = json.loads(run.stdout)
+            videos = [entry["id"] for entry in data["entries"] if entry
+                      and re.fullmatch(r"[\w-]{11}", str(entry.get("id")), re.A)
+                      and entry.get("title") not in ("[Private video]", "[Deleted video]")]
+        except (ValueError, KeyError, TypeError):
+            continue
+        if videos:
+            return str(data.get("title") or "Playlist"), list(dict.fromkeys(videos))
+    raise Failed("The playlist could not be read. If it is private, turn on “Use my Firefox logins” in the settings.",
+                 f" (log: {LOG})")
+
+
+def folder_name(title):
+    """A title as a folder name that every system accepts."""
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", title)
+    name = name.encode()[:60 if WINDOWS else 150].decode(errors="ignore").strip(". ")
+    return f"_{name}" if re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", name, re.I) else name or "Playlist"
+
+
+def download_playlist(job, playlist, mode, folder, settings):
+    """Download the videos one by one, so that a broken one or cancelling does not affect the finished ones."""
+    job.update(stage="Reading the playlist")
+    title, videos = playlist_contents(job, playlist, settings["cookies"])
+    job.update(title=title)
+    notify(f"Downloading {videos_text(len(videos))}{' as mp3' if mode == 'mp3' else ''}: {title}", 4)
+    folder = Path(folder) / folder_name(title)
+    folder.mkdir(exist_ok=True)
+    remove_leftovers(folder)
+    ending = "mp3" if mode == "mp3" else "mp4"
+    done, there, failed, in_a_row = [], 0, 0, 0
+    for index, video in enumerate(videos, 1):
+        job.position = f"{index} of {len(videos)}"
+        # From an earlier try. With title-only names this cannot be told.
+        if any(path.name.endswith(f"[{video}].{ending}") for path in folder.iterdir()):
+            there += 1
+            continue
+        job.update(stage="Starting", percent=None)
+        try:
+            done += save(job, f"https://www.youtube.com/watch?v={video}", mode, folder, settings,
+                         prefix=f"{index:0{max(2, len(str(len(videos))))}} - ")
+            in_a_row = 0
+        except Failed as error:
+            failed, in_a_row, last = failed + 1, in_a_row + 1, error
+            # Then it is not the videos: the connection is gone, or the site refuses.
+            if in_a_row == 10 or failed == len(videos):
+                job.position = ""
+                if not any(folder.iterdir()):
+                    folder.rmdir()
+                raise Failed(f"Stopped after {len(done)} of {videos_text(len(videos))}. {last}", f" (log: {LOG})")
+    job.position = ""
+    text = f"Finished, {videos_text(len(done))}, {size_text(sum(map(os.path.getsize, done)))}" if done else "Finished, nothing new"
+    text += (f", {there} already there" if there else "") + (f", {failed} failed" if failed else "")
+    job.end("done", text)
+    notify(f"{title}: {text}", 8)
 
 
 def ytdlp_programs():
@@ -898,8 +997,12 @@ def background(job_id, mode, *arguments):
             url, profile, options = arguments
             download(job, url, mode, profile, json.loads(options))
     except Cancelled:
+        job.position = ""
         job.end("cancelled", "Cancelled")
+    except Failed as error:
+        fail(job, str(error), error.popup_only)
     except Exception as error:
+        job.position = ""
         fail(job, f"Something went wrong: {error}")
         raise
     finally:
@@ -929,7 +1032,11 @@ def start_download(message):
         return {"ok": False, "error": "Not a supported video link."}
     if not isinstance(mode, str) or mode not in MODES:
         return {"ok": False, "error": "Unknown download option."}
-    options = {"settings": clean_settings(message.get("settings"))}
+    options = {"settings": clean_settings(message.get("settings")), "playlist": None}
+    if message.get("playlist") is True:
+        options["playlist"] = playlist_of(url)
+        if not options["playlist"] or mode not in ("mp4", "mp3"):
+            return {"ok": False, "error": "This playlist cannot be downloaded."}
     try:
         options["trim"] = clean_trim(message.get("trim"))
     except ValueError:

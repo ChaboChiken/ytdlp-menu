@@ -23,13 +23,13 @@ for (const [id, title] of Object.entries(OPTIONS)) {
 }
 
 // Resolves to an error message, or null once the download has started.
-async function start(url, mode, trim = null) {
+async function start(url, mode, trim = null, playlist = false) {
   try {
     const { settings = {} } = await browser.storage.local.get("settings");
     // Subtitles in the languages the user reads; the helper only uses them if they are switched on.
     const languages = [...new Set(navigator.languages.map((l) => l.split("-")[0].toLowerCase()))];
     const reply = await browser.runtime.sendNativeMessage("ytdlp_menu", {
-      url, mode, trim, settings: { ...settings, languages },
+      url, mode, trim, playlist, settings: { ...settings, languages },
     });
     return reply.ok ? null : reply.error;
   } catch (e) {
@@ -45,7 +45,7 @@ async function download(url, mode) {
 }
 
 // From the panel, which shows errors itself.
-browser.runtime.onMessage.addListener(({ url, mode, trim }) => start(url, mode, trim));
+browser.runtime.onMessage.addListener(({ url, mode, trim, playlist }) => start(url, mode, trim, playlist));
 
 browser.menus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "link") download(info.linkUrl, "mp4");
