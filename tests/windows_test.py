@@ -1,5 +1,5 @@
 """Tests the installed helper and the extension on Windows, in real Firefox. Run by .github/workflows/windows.yml."""
-import ctypes, json, os, shutil, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
+import ctypes, json, os, shutil, stat, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
 from pathlib import Path
 from selenium import webdriver
 from selenium.common.exceptions import WebDriverException
@@ -180,9 +180,11 @@ def test_downloads():
     size = ask({**playlist, "action": "estimate"})
     check("playlist size", size == {"ok": True, "videos": 3, "mp4": 3e7, "mp3": 4875000, "action": "estimate"}, size)
     job = finish(ask(playlist)["id"])
-    found = sorted(path.name for path in (DOWNLOADS / "List_ a_b_").glob("*"))
+    found = sorted(path.name for path in (DOWNLOADS / "List_ a_b_").glob("*.mp4"))
     check("playlist", job.get("state") == "done" and "2 videos" in job["stage"] and "1 failed" in job["stage"]
           and [name[:5] for name in found] == ["01 - ", "03 - "], (job, found))
+    marks = (DOWNLOADS / "List_ a_b_/.ytdlp-menu.json").stat().st_file_attributes
+    check("the list of videos is hidden", marks & stat.FILE_ATTRIBUTE_HIDDEN, marks)
     job = finish(ask(playlist)["id"])
     check("playlist again skips what is there", "2 already there" in job.get("stage", ""), job)
     shutil.rmtree(DOWNLOADS / "List_ a_b_")
