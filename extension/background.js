@@ -31,21 +31,22 @@ function isFeed(address) {
   return /(^|\.)tiktok\.com$/.test(hostname) && /^\/(foryou|following|friends)?\/?$/.test(pathname);
 }
 
-// The address and title of the video that a tab shows.
+// The address and title of the video that a tab shows, and on Instagram also where the video file is.
 async function videoOf({ id, url, title }) {
-  const [found] = isFeed(url) ? await browser.tabs.executeScript(id, { file: "tiktok.js" }).catch(() => []) : [];
-  return found ?? { url, title };
+  const file = isFeed(url) ? "tiktok.js" : /^https:\/\/([\w-]+\.)*instagram\.com\//.test(url) ? "instagram.js" : null;
+  const [found] = file ? await browser.tabs.executeScript(id, { file }).catch(() => []) : [];
+  return { url, title, ...found };
 }
 
 // Resolves to an error message, or null once the download has started.
-async function start(url, mode, trim = null, playlist = false) {
+async function start({ url, mode, trim = null, playlist = false, media = null }) {
   if (isFeed(url)) return "Could not tell which video this is. Open it on its own page first.";
   try {
     const { settings = {} } = await browser.storage.local.get("settings");
     // Subtitles in the languages the user reads; the helper only uses them if they are switched on.
     const languages = [...new Set(navigator.languages.map((l) => l.split("-")[0].toLowerCase()))];
     const reply = await browser.runtime.sendNativeMessage("ytdlp_menu", {
-      url, mode, trim, playlist, settings: { ...settings, languages },
+      url, mode, trim, playlist, media, settings: { ...settings, languages },
     });
     return reply.ok ? null : reply.error;
   } catch (e) {
@@ -53,8 +54,8 @@ async function start(url, mode, trim = null, playlist = false) {
   }
 }
 
-async function download(url, mode) {
-  const error = await start(url, mode);
+async function download({ url, media }, mode) {
+  const error = await start({ url, media, mode });
   if (error) {
     browser.notifications.create({ type: "basic", title: "yt-dlp could not start", message: error });
   }
@@ -75,20 +76,20 @@ async function estimate(url) {
 }
 
 // From the panel, which shows errors itself.
-browser.runtime.onMessage.addListener(({ action, url, mode, trim, playlist, tab }) => {
-  if (action === "estimate") return estimate(url);
-  if (action === "video") return videoOf(tab);
-  return start(url, mode, trim, playlist);
+browser.runtime.onMessage.addListener((message) => {
+  if (message.action === "estimate") return estimate(message.url);
+  if (message.action === "video") return videoOf(message.tab);
+  return start(message);
 });
 
 browser.menus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === "link") download(info.linkUrl, "mp4");
-  else videoOf(tab).then(({ url }) => download(url, info.menuItemId));
+  if (info.menuItemId === "link") download({ url: info.linkUrl }, "mp4");
+  else videoOf(tab).then((video) => download(video, info.menuItemId));
 });
 
 // A normal click opens the panel; only middle-clicks arrive here.
 // Any click on the button or its menu grants activeTab, which exposes tab.url.
-browser.pageAction.onClicked.addListener((tab) => videoOf(tab).then(({ url }) => download(url, "mp4")));
+browser.pageAction.onClicked.addListener((tab) => videoOf(tab).then((video) => download(video, "mp4")));
 
 // ---- Address bar icon in the color chosen in the panel ----
 

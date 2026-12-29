@@ -41,7 +41,7 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 
 # Raised whenever the extension needs something new from this file; panel.js has the number it needs.
-HELPER = 5
+HELPER = 6
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it", "instagram.com", "tiktok.com")
@@ -63,6 +63,7 @@ HIGHEST = ["--merge-output-format", "mp4", "--remux-video", "mp4", "-S", "res,fp
 MAX_ANIMATION = 60
 # What yt-dlp says about a picture.
 NO_VIDEO = "No video formats found"
+SILENT = "This video has no sound, so there is no mp3 to save."
 # The panel's settings and their defaults; "languages" is only used for subtitles.
 SETTINGS = {"titleOnly": False, "highest": False, "bestAudio": False, "subtitles": False, "cover": False,
             "skipSponsors": False, "exactCuts": False, "largeAnimations": False, "cookies": True}
@@ -220,7 +221,7 @@ def current_jobs():
     return sorted(jobs, key=lambda job: job["started"])
 
 
-def allowed(url):
+def allowed(url, *sites):
     # Browsers never produce these; programs disagree on which site such an address means.
     if not isinstance(url, str) or re.search(r"[\\\s\x00-\x1f\x7f]", url):
         return False
@@ -229,7 +230,7 @@ def allowed(url):
         parts.port  # raises if the port or host is malformed
     except (ValueError, TypeError, AttributeError):
         return False
-    return parts.scheme in ("http", "https") and on_site(url, *SITES)
+    return parts.scheme in ("http", "https") and on_site(url, *(sites or SITES))
 
 
 def clean_settings(given):
@@ -528,7 +529,7 @@ def progress_reader(job, length):
     return read
 
 
-def run_ytdlp(job, url, arguments, folder, length, *extra):
+def run_ytdlp(job, url, arguments, folder, length, *extra, info=None):
     # IPv4 only: where IPv6 is broken (common on VPNs), yt-dlp waits 8 s for each attempt to time out.
     run = job.run(
         [*ytdlp_command(url), *arguments, "--force-ipv4", "--encoding", "utf-8",
@@ -536,7 +537,8 @@ def run_ytdlp(job, url, arguments, folder, length, *extra):
          "--progress", "--newline", "--progress-delta", "0.5", "--progress-template",
          "download:progress:%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s"
          "|%(progress.total_bytes_estimate)s|%(info.vcodec)s",
-         "--print", "before_dl:title:%(title)j", "--print", "after_move:file:%(filepath)s", *extra, "--", url],
+         "--print", "before_dl:title:%(title)j", "--print", "after_move:file:%(filepath)s", *extra,
+         *(["--load-info-json", info] if info else ["--", url])],
         progress_reader(job, length))
     with LOG.open("a", encoding="utf-8") as log:
         log.write(f"{url} {' '.join([*arguments, *extra])}\nexit code {run.returncode}\n{run.stdout}{run.stderr}\n")
@@ -652,7 +654,7 @@ def fetch(job, url, arguments, folder, cookies, length):
     if worked(run):
         return run
     if silent:
-        raise Failed("This video has no sound, so there is no mp3 to save.")
+        raise Failed(SILENT)
     if pictures and on_site(url, "instagram.com"):
         raise Failed("This post has no video, only pictures.")
     if refused:
@@ -674,6 +676,60 @@ def fetch(job, url, arguments, folder, cookies, length):
 def fail(job, text, popup_only=""):
     job.end("failed", text)
     notify(text + popup_only, 15)
+
+
+def fetch_media(job, url, arguments, folder, length, media):
+    """Like fetch, but with the file addresses that the page already had, so that yt-dlp need not ask the site."""
+    info = Path(folder) / "info.json"
+    # Without "webpage_url", which yt-dlp would ask after all if this fails.
+    info.write_text(json.dumps({
+        "id": media["id"], "title": media["title"], "duration": media["duration"],
+        "extractor": "Instagram", "extractor_key": "Instagram",
+        "formats": [{"format_id": str(-place), "quality": -place, "url": address, "ext": "mp4",
+                     "http_headers": {"Referer": "https://www.instagram.com/"}}
+                    for place, address in enumerate(media["addresses"])],
+    }))
+    run = run_ytdlp(job, url, arguments, folder, length, info=str(info))
+    if run.returncode:
+        raise Failed(SILENT if "unable to obtain file audio codec" in run.stderr
+                     else "The video in the page could not be downloaded. Reload the page and try again.", f" (log: {LOG})")
+    return run
+
+
+def fetch_either(job, url, arguments, folder, cookies, length, media):
+    """Asks the site first if there is a login, since that can give more; otherwise takes what the page has."""
+    ways = [lambda: fetch(job, url, arguments, folder, cookies, length),
+            lambda: fetch_media(job, url, arguments, folder, length, media)]
+    asked_first = cookies and media["loggedIn"]
+    first, second = ways if asked_first else reversed(ways)
+    try:
+        return first()
+    except Failed as error:
+        if str(error) == SILENT:
+            raise
+        job.update(stage="Trying again", percent=None)
+        try:
+            return second()
+        except Failed:
+            if asked_first:
+                raise error
+            raise
+
+
+def clean_media(url, given):
+    """Where the page says that the video is; None unless all of it is as expected."""
+    if not isinstance(given, dict) or not on_site(url, "instagram.com"):
+        return None
+    addresses, name, title = given.get("addresses"), given.get("id"), given.get("title")
+    if not isinstance(addresses, list) or not 1 <= len(addresses) <= 4 or not all(
+            allowed(a, "cdninstagram.com", "fbcdn.net") and a.startswith("https://") for a in addresses):
+        return None
+    if not isinstance(name, str) or not re.fullmatch(r"[\w-]{1,60}", name, re.A) or not isinstance(title, str):
+        return None
+    length = given.get("duration")
+    return {"addresses": addresses, "id": name, "title": re.sub(r"[\x00-\x1f\x7f]", " ", title)[:200],
+            "duration": length if isinstance(length, (int, float)) and 0 < length < math.inf else None,
+            "loggedIn": given.get("loggedIn") is True}
 
 
 def convert(job, video, mode, any_size):
@@ -834,13 +890,13 @@ def download(job, url, mode, profile, options):
         return
     trim = options["trim"]
     notify(f"Downloading {'part of ' if trim else ''}{LABELS.get(mode, '')}{url}", 4)
-    done = save(job, url, mode, folder, options["settings"], trim)
+    done = save(job, url, mode, folder, options["settings"], trim, media=options["media"])
     size = size_text(sum(map(os.path.getsize, done)))
     job.end("done", f"Finished, {size}")
     notify(f"Finished: {os.path.basename(done[-1])}" + (f" ({size})" if mode in ANIMATIONS else ""), 8)
 
 
-def save(job, url, mode, folder, settings, trim=None, prefix=""):
+def save(job, url, mode, folder, settings, trim=None, prefix="", media=None):
     """Download the video or videos at this address into the folder; returns the files."""
     animation = mode in ANIMATIONS
     if animation and trim:
@@ -853,7 +909,10 @@ def save(job, url, mode, folder, settings, trim=None, prefix=""):
     # Beside the target, so that finished files only need renaming; animations are small.
     with tempfile.TemporaryDirectory(prefix=WORK_PREFIX, dir=None if animation else folder,
                                      ignore_cleanup_errors=True) as work:
-        run = fetch(job, url, arguments, work, settings["cookies"], length)
+        if media:
+            run = fetch_either(job, url, arguments, work, settings["cookies"], length, media)
+        else:
+            run = fetch(job, url, arguments, work, settings["cookies"], length)
         files = [Path(file) for file in printed(run, "file")]
         if not files:
             raise Failed(f"No {name} made: the video is live or longer than {MAX_ANIMATION} seconds. "
@@ -1106,7 +1165,8 @@ def start_download(message):
         return {"ok": False, "error": "Not a supported video link."}
     if not isinstance(mode, str) or mode not in MODES:
         return {"ok": False, "error": "Unknown download option."}
-    options = {"settings": clean_settings(message.get("settings")), "playlist": None}
+    options = {"settings": clean_settings(message.get("settings")), "playlist": None,
+               "media": clean_media(url, message.get("media"))}
     if message.get("playlist") is True:
         options["playlist"] = playlist_of(url)
         if not options["playlist"] or mode not in ("mp4", "mp3"):

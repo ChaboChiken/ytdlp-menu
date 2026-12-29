@@ -3,7 +3,7 @@
 ## 1.22
 
 - **Instagram and TikTok:** posts, reels and stories on Instagram and videos on TikTok can be downloaded, also right from
-  TikTok's "For You" feed. Instagram often needs you to be logged in to it in Firefox.
+  TikTok's "For You" feed. Whatever plays without a login can be downloaded without one.
 - The helper changed: run the installer once more.
 
 ## 1.21

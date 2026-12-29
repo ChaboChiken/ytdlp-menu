@@ -19,8 +19,9 @@ Adds a download button to Firefox's address bar on YouTube, Twitter/X, Reddit, I
 - **Middle-click** the button to download the mp4 right away.
 - **On Twitter/X**, posts with a video or GIF have a download button beside the share button. One click saves videos as mp4
   and GIFs as GIF.
-- **On Instagram**, open the post, reel or story first. Stories and many posts need you to be logged in to Instagram in
-  Firefox. From a post with several videos you get all of them, without the pictures; the same goes for highlights.
+- **On Instagram**, open the post, reel or story first. What Firefox can play without a login can be downloaded
+  without one, too. With a login, a post with several videos or a highlight gives all of its videos, without the
+  pictures; otherwise only the one that is shown.
 - **On TikTok**, the button also works in the feeds, such as "For You": it takes the video in the middle of the window. On
   profiles, open the video first. Photo posts are not supported.
 - **Right-click** a video link for "Download with yt-dlp (mp4)".

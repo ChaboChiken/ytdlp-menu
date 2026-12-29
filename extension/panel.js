@@ -273,7 +273,7 @@ const ask = (action, details = {}) => { try { helper.postMessage({ action, ...de
 const closed = new Set();
 let updateJob = null;
 // Firefox updates the extension by itself, but not the helper. This is the HELPER number in ytdlp_menu.py.
-const NEEDED_HELPER = 5;
+const NEEDED_HELPER = 6;
 
 helper.onMessage.addListener((reply) => {
   if (reply.action === "status" && reply.ok) {
@@ -657,9 +657,10 @@ for (const button of buttons) {
     buttons.forEach((b) => { b.disabled = true; });
     button.classList.add("chosen");
     showStatus("Starting…");
-    const { url } = await currentTab;
+    const { url, media } = await currentTab;
     const error = await browser.runtime.sendMessage({
       url,
+      media,
       mode: button.dataset.mode,
       playlist,
       trim: trimmed() && !playlist ? { ...trim, duration: player?.duration ?? null } : null,
