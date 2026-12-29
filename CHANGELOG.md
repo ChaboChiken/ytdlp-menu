@@ -1,0 +1,36 @@
+# Changelog
+
+## 1.21
+
+- **Whole playlists:** on a YouTube video that plays from a playlist, the panel can download all of it as mp4 or mp3, into a
+  folder of its own. It shows the number of videos and an estimate of the total size.
+- Fixed button texts that ran over the edge while trimming.
+- The helper changed: run the installer once more.
+
+## 1.20
+
+- **Statistics:** the new chart icon shows how much you have downloaded, by type and site. Only totals are kept, only on your PC.
+- Sizes under 1 MB are shown in KB.
+- The helper changed: run the installer once more.
+
+## 1.19
+
+- **Signed by Mozilla:** the extension now works in the regular Firefox on Windows and updates itself.
+- Each release has a zip with everything needed to install it.
+
+## 1.17
+
+- **Download button on Twitter/X**, next to the share button of posts with a video or GIF.
+
+## 1.16
+
+- Windows support, with instructions.
+
+## 1.15
+
+- A setting that turns off the 20 MB limit for GIFs and WebPs, for Discord Nitro users.
+- "WebP" is now called "Animated WebP".
+
+## 1.13
+
+- A button in the settings that checks for a newer version of the extension.

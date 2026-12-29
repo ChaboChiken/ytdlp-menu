@@ -1,5 +1,11 @@
 Adds a download button to Firefox for YouTube, Twitter/X and Reddit videos. You need the regular Firefox, version 140 or newer.
 
+## New in VERSION
+
+CHANGES
+
+Earlier versions are in the [changelog](https://github.com/ChaboChiken/ytdlp-menu/blob/main/CHANGELOG.md).
+
 ## Install
 
 Download **[ytdlp-menu.zip](https://github.com/ChaboChiken/ytdlp-menu/releases/download/vVERSION/ytdlp-menu.zip)**, then:

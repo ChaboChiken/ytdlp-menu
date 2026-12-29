@@ -71,7 +71,8 @@ the helper. In any Firefox, the extension can be loaded until you quit it: open 
 click **Load Temporary Add-on** and choose `extension/manifest.json`.
 
 A new version number in `extension/manifest.json` on the main branch starts `.github/workflows/release.yml`, which tests it
-on Windows, has Mozilla sign it and publishes it to everyone.
+on Windows, has Mozilla sign it and publishes it to everyone. It needs an entry in `CHANGELOG.md`, which is shown on the
+release page.
 
 ## Good to know
 
