@@ -1,4 +1,4 @@
-Adds a download button to Firefox for YouTube, Twitter/X and Reddit videos. You need the regular Firefox, version 140 or newer.
+Adds a download button to Firefox for YouTube, Twitter/X, Reddit, Instagram and TikTok videos. You need the regular Firefox, version 140 or newer.
 
 ## New in VERSION
 

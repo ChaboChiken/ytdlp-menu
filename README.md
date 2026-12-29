@@ -1,6 +1,6 @@
 # Download with yt-dlp, for Firefox
 
-Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit videos.
+Adds a download button to Firefox's address bar on YouTube, Twitter/X, Reddit, Instagram and TikTok videos.
 
 - **Click** the button for a panel: mp4, mp4 up to 720p, mp3, animated WebP or GIF.
 - **Animated WebP** is a moving picture like a GIF, but sharper. Discord, browsers and most current apps show it. GIF and
@@ -19,6 +19,9 @@ Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit
 - **Middle-click** the button to download the mp4 right away.
 - **On Twitter/X**, posts with a video or GIF have a download button beside the share button. One click saves videos as mp4
   and GIFs as GIF.
+- **On Instagram**, open the post, reel or story first. Stories and many posts need you to be logged in to Instagram in
+  Firefox. From a post with several videos you get all of them, without the pictures; the same goes for highlights.
+- **On TikTok**, open the video first. Photo posts are not supported.
 - **Right-click** a video link for "Download with yt-dlp (mp4)".
 
 Files go where Firefox saves downloads, and it asks for a folder if Firefox is set to always ask.
@@ -51,7 +54,8 @@ You need the normal Firefox, version 140 or newer, from mozilla.org. The Microso
 If something goes wrong:
 
 - **"winget is missing":** install **App Installer** from the Microsoft Store and run `install.bat` again.
-- **The button does not appear:** it only shows on video pages of YouTube, Twitter/X and Reddit, inside the address bar.
+- **The button does not appear:** it only shows on video pages of YouTube, Twitter/X, Reddit, Instagram and TikTok, inside the
+  address bar.
 - **Downloads fail:** look in `%LOCALAPPDATA%\ytdlp-menu\last-download.log`. Paste that into the address bar of File
   Explorer to open it.
 
@@ -78,8 +82,8 @@ release page.
 
 - **Firefox says it collects browsing activity.** Mozilla requires that notice because the extension hands the video's
   address to the helper on your own PC. Nothing is sent to the people who made it.
-- **It uses your Firefox logins.** yt-dlp reads your Firefox cookies, so downloads run as your YouTube, Twitter/X or
-  Reddit account. Very heavy use can get an account restricted.
+- **It uses your Firefox logins.** yt-dlp reads your Firefox cookies, so downloads run as your account on these
+  sites. Very heavy use can get an account restricted, above all on Instagram.
 - **Downloads stopped working?** Sites change often. Click **Update** in the panel's settings, or update yt-dlp by hand:
   - Linux: `~/.local/bin/yt-dlp -U; ~/.local/bin/yt-dlp-standalone -U`
   - Windows: `winget upgrade yt-dlp.yt-dlp`

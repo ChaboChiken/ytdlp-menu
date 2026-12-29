@@ -1,6 +1,7 @@
 "use strict";
 
-const SITES = { "youtube.com": "YouTube", "twitter.com": "Twitter", "x.com": "X", "reddit.com": "Reddit" };
+const SITES = { "youtube.com": "YouTube", "twitter.com": "Twitter", "x.com": "X", "reddit.com": "Reddit",
+  "instagram.com": "Instagram", "tiktok.com": "TikTok" };
 const $ = (id) => document.getElementById(id);
 const buttons = [...document.querySelectorAll("button[data-mode]")];
 const MAX_ANIMATION = 60;
@@ -60,7 +61,28 @@ async function findPoster() {
   const poster = [...document.querySelectorAll("video[poster], shreddit-player[poster], shreddit-player-2[poster]")]
     .sort((a, b) => distance(a) - distance(b))[0]?.getAttribute("poster");
   const post = location.hostname.endsWith("reddit.com") && location.pathname.match(/\/comments\/(\w+)/)?.[1];
-  if (poster || !post) return poster;
+  if (poster) return poster;
+  if (!post) {
+    // Instagram and TikTok: the picture that lies under or over the video, or else what it shows right now.
+    const video = [...document.querySelectorAll("video")].filter((v) => v.offsetWidth).sort((a, b) => distance(a) - distance(b))[0];
+    if (!video) return null;
+    const box = video.getBoundingClientRect();
+    const cover = [...document.images].find((image) => {
+      const { left, right, top, bottom, width } = image.getBoundingClientRect();
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      return width > box.width * 0.6 && left < x && right > x && top < y && bottom > y && image.currentSrc.startsWith("https:");
+    });
+    if (cover) return cover.currentSrc;
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = Math.round(480 * video.videoHeight / video.videoWidth) || 270;
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    try {
+      return canvas.toDataURL("image/jpeg", 0.8);
+    } catch {
+      return null; // Firefox does not let pages read videos from other servers.
+    }
+  }
   try {
     const [listing] = await (await fetch(`${location.origin}/comments/${post}/.json?raw_json=1&limit=1`)).json();
     const data = listing.data.children[0].data;
@@ -77,7 +99,7 @@ async function showThumbnail(tab, url) {
   const source = id
     ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg`
     : (await browser.tabs.executeScript(tab.id, { code: `(${findPoster})()` }))[0];
-  if (!source?.startsWith("https://")) return;
+  if (!/^(https:\/\/|data:image\/jpeg)/.test(source ?? "")) return;
   $("thumb").onload = () => { $("thumb").hidden = false; };
   $("thumb").src = source;
 }
@@ -249,7 +271,7 @@ const ask = (action, details = {}) => { try { helper.postMessage({ action, ...de
 const closed = new Set();
 let updateJob = null;
 // Firefox updates the extension by itself, but not the helper. This is the HELPER number in ytdlp_menu.py.
-const NEEDED_HELPER = 4;
+const NEEDED_HELPER = 5;
 
 helper.onMessage.addListener((reply) => {
   if (reply.action === "status" && reply.ok) {
@@ -372,7 +394,7 @@ $("update").addEventListener("click", () => {
 // ---- Statistics ----
 
 const KINDS = { video: "Videos", audio: "Audio files", gif: "GIFs", webp: "WebPs" };
-const SITE_NAMES = { youtube: "YouTube", twitter: "Twitter/X", reddit: "Reddit" };
+const SITE_NAMES = { youtube: "YouTube", twitter: "Twitter/X", reddit: "Reddit", instagram: "Instagram", tiktok: "TikTok" };
 
 const formatCount = (n) => n.toLocaleString("en");
 const several = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
@@ -614,7 +636,8 @@ currentTab.then((tab) => {
   const site = Object.keys(SITES).find((s) => url.hostname === s || url.hostname.endsWith("." + s));
   $("site").textContent = SITES[site] ?? url.hostname;
   // Drop the "(3) " unread counter and the site name that pages add to their titles.
-  $("title").textContent = tab.title.replace(/^\(\d+\+?\) /, "").replace(/ (-|\/) (YouTube|X|Twitter)$/, "");
+  $("title").textContent = tab.title.replace(/^\(\d+\+?\) /, "").replace(/ (-|\/|\|) (YouTube|X|Twitter|TikTok)$/, "")
+    .replace(/ • Instagram.*$/, "");
   // Without a preview the placeholder stays.
   showThumbnail(tab, url).catch(() => {});
 });

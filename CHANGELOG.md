@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22
+
+- **Instagram and TikTok:** posts, reels and stories on Instagram and videos on TikTok can be downloaded. Instagram often needs
+  you to be logged in to it in Firefox.
+- The helper changed: run the installer once more.
+
 ## 1.21
 
 - **Whole playlists:** on a YouTube video that plays from a playlist, the panel can download all of it as mp4 or mp3, into a

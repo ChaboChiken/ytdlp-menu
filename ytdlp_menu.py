@@ -41,12 +41,13 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 
 # Raised whenever the extension needs something new from this file; panel.js has the number it needs.
-HELPER = 4
+HELPER = 5
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
-SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it")
+SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it", "instagram.com", "tiktok.com")
 # How the statistics name the sites and the kinds of files.
-SITE_NAMES = {"youtube": ("youtube.com", "youtu.be"), "twitter": ("twitter.com", "x.com"), "reddit": ("reddit.com", "v.redd.it")}
+SITE_NAMES = {"youtube": ("youtube.com", "youtu.be"), "twitter": ("twitter.com", "x.com"), "reddit": ("reddit.com", "v.redd.it"),
+              "instagram": ("instagram.com",), "tiktok": ("tiktok.com",)}
 KINDS = {"mp4": "video", "mp4-720": "video", "mp3": "audio", "gif": "gif", "webp": "webp"}
 # The extension only ever names one of these; it never supplies yt-dlp arguments itself.
 MODES = {
@@ -60,6 +61,8 @@ MODES = {
 # Instead of "-t mp4", which prefers the widely playable h264 and so stops at 1080p on YouTube.
 HIGHEST = ["--merge-output-format", "mp4", "--remux-video", "mp4", "-S", "res,fps,acodec:aac"]
 MAX_ANIMATION = 60
+# What yt-dlp says about a picture.
+NO_VIDEO = "No video formats found"
 # The panel's settings and their defaults; "languages" is only used for subtitles.
 SETTINGS = {"titleOnly": False, "highest": False, "bestAudio": False, "subtitles": False, "cover": False,
             "skipSponsors": False, "exactCuts": False, "largeAnimations": False, "cookies": True}
@@ -327,13 +330,13 @@ def on_site(url, *sites):
 def ytdlp_command(url):
     """Pick the yt-dlp to run.
 
-    Reddit refuses clients that do not impersonate a browser, which only the standalone
-    build can do. Everything else uses the zipapp, which starts faster, but only
+    Reddit, Instagram and TikTok refuse clients that do not impersonate a browser, which only
+    the standalone build can do. Everything else uses the zipapp, which starts faster, but only
     from an unpacked copy: packed, it recompiles itself on every run (1 s).
 
     The copy is named after the zipapp's timestamp and size, so "yt-dlp -U" leads to a fresh one.
     """
-    if on_site(url, "reddit.com", "redd.it") and shutil.which("yt-dlp-standalone"):
+    if on_site(url, "reddit.com", "redd.it", "instagram.com", "tiktok.com") and shutil.which("yt-dlp-standalone"):
         return [shutil.which("yt-dlp-standalone")]
     exe = shutil.which("yt-dlp")
     if WINDOWS:
@@ -622,25 +625,41 @@ def ytdlp_version(command):
         return ""
 
 
+def errors_of(run):
+    return [line for line in run.stderr.splitlines() if line.startswith("ERROR")]
+
+
+def worked(run):
+    """Whether yt-dlp saved what there is. In posts with pictures and videos, it reports each picture as an error."""
+    errors = errors_of(run)
+    return run.returncode == 0 or bool(errors and printed(run, "file") and all(NO_VIDEO in line for line in errors))
+
+
 def fetch(job, url, arguments, folder, cookies, length):
     """Run yt-dlp, retrying once; raises Failed if that does not help."""
     # Cookies first: on VPN addresses bot checks block anonymous requests.
     run = run_ytdlp(job, url, arguments, folder, length, *(["--cookies-from-browser", "firefox"] if cookies else []))
     first = run
     silent = "unable to obtain file audio codec" in run.stderr
-    if run.returncode != 0 and not silent and cookies:
+    pictures = any(NO_VIDEO in line or "There is no video in this post" in line for line in errors_of(run))
+    if not worked(run) and not silent and not pictures and cookies:
         if not job.position:
             notify("Download failed, retrying without cookies", 4)
         job.update(stage="Trying again", percent=None)
         run = run_ytdlp(job, url, arguments, folder, length)
-    if run.returncode == 0:
+    if worked(run):
         return run
     if silent:
         raise Failed("This video has no sound, so there is no mp3 to save.")
+    if pictures and on_site(url, "instagram.com"):
+        raise Failed("This post has no video, only pictures.")
     elif not cookies and re.search(r"cookies|sign in|log ?in|blocked", run.stderr, re.I):
         raise Failed("The site wants a login. Turn on “Use my Firefox logins” in the panel’s settings.")
     # The try with cookies says more than the anonymous one, which often just asks to sign in.
-    errors = [l for l in first.stderr.splitlines() if l.startswith("ERROR")]
+    errors = errors_of(first)
+    if on_site(url, "instagram.com", "tiktok.com") and any("--cookies" in line for line in errors):
+        raise Failed("The site wants a login. Log in to it in Firefox and try again. If you are, your account may not "
+                     "have access.", f" (log: {LOG})")
     advice = (" A newer yt-dlp is available: updating it in the panel’s settings may help."
               if not job.position and version_status()["outdated"] else "")
     raise Failed(f"Download failed.{advice} {errors[-1] if errors else ''}", f" (log: {LOG})")

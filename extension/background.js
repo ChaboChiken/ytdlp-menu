@@ -7,7 +7,8 @@ browser.menus.create({
   id: "link",
   title: "Download with yt-dlp (mp4)",
   contexts: ["link"],
-  targetUrlPatterns: [...VIDEO_PAGES, "*://youtu.be/*", "*://v.redd.it/*"],
+  targetUrlPatterns: [...VIDEO_PAGES, "*://youtu.be/*", "*://v.redd.it/*",
+    "*://vm.tiktok.com/*", "*://vt.tiktok.com/*", "*://*.tiktok.com/t/*"],
 });
 
 // Right-click menu of the address bar button. Ids are the helper's download modes.

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Download with yt-dlp",
-  "description": "Download YouTube, Twitter/X and Reddit videos with yt-dlp from a link's right-click menu or the address bar.",
-  "version": "1.21",
+  "description": "Download YouTube, Twitter/X, Reddit, Instagram and TikTok videos with yt-dlp from a link's right-click menu or the address bar.",
+  "version": "1.22",
   "browser_specific_settings": {
     "gecko": {
       "id": "ytdlp-menu@local",
@@ -55,7 +55,15 @@
       "*://*.x.com/*/status/*",
       "*://*.reddit.com/r/*/comments/*",
       "*://*.reddit.com/user/*/comments/*",
-      "*://*.reddit.com/r/*/s/*"
+      "*://*.reddit.com/r/*/s/*",
+      "*://*.instagram.com/p/*",
+      "*://*.instagram.com/*/p/*",
+      "*://*.instagram.com/reel/*",
+      "*://*.instagram.com/*/reel/*",
+      "*://*.instagram.com/reels/*",
+      "*://*.instagram.com/tv/*",
+      "*://*.instagram.com/stories/*/*",
+      "*://*.tiktok.com/*/video/*"
     ],
     "default_popup": "panel.html"
   }
