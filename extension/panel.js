@@ -82,7 +82,8 @@ async function showThumbnail(tab, url) {
   $("thumb").src = source;
 }
 
-const IDLE = "Follows Firefox’s download settings";
+let IDLE = "Follows Firefox’s download settings";
+const OLD_HELPER = "The helper is outdated: run the installer again";
 const CONTINUES = "It continues if you close this panel";
 
 function showStatus(text, kind = "") {
@@ -247,9 +248,15 @@ const ask = (action, details = {}) => { try { helper.postMessage({ action, ...de
 // Ids of the ended downloads that were closed here.
 const closed = new Set();
 let updateJob = null;
+// Firefox updates the extension by itself, but not the helper. This is the HELPER number in ytdlp_menu.py.
+const NEEDED_HELPER = 2;
 
 helper.onMessage.addListener((reply) => {
   if (reply.action === "status" && reply.ok) {
+    if ((reply.helper ?? 0) < NEEDED_HELPER && IDLE !== OLD_HELPER) {
+      if ($("status").textContent === IDLE) showStatus(OLD_HELPER);
+      IDLE = OLD_HELPER;
+    }
     showJobs(reply.jobs.filter((job) => job.mode !== "update" && !closed.has(job.id)));
     showUpdate(reply.jobs.filter((job) => job.mode === "update").at(-1));
     setTimeout(ask, 500, "status");
@@ -360,7 +367,7 @@ $("update").addEventListener("click", () => {
 
 // ---- Updates of this extension ----
 
-const REPO = "https://github.com/ChaboChiken/ytdlp-menu";
+const SIGNED = "https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu-signed.xpi";
 const { version: ownVersion } = browser.runtime.getManifest();
 let extensionOutdated = false;
 
@@ -372,15 +379,15 @@ function showExtensionText(text, error = false) {
 function showExtension({ ok, error, newest, outdated }) {
   extensionOutdated = Boolean(ok && outdated);
   $("check-extension").disabled = false;
-  $("check-extension").textContent = extensionOutdated ? "Open GitHub" : "Check for updates";
+  $("check-extension").textContent = extensionOutdated ? "Install" : "Check for updates";
   if (!ok) showExtensionText(error, true);
   else showExtensionText(outdated ? `${newest} is available, you have ${ownVersion}` : `Up to date (${ownVersion})`);
 }
 
-// Installing needs the user's password on Linux and a signed copy on Windows, so this only leads to the new version.
+// Firefox also does this by itself about once a day. Opening the file makes it ask whether to install it.
 $("check-extension").addEventListener("click", async () => {
   if (extensionOutdated) {
-    await browser.tabs.create({ url: REPO });
+    await browser.tabs.create({ url: SIGNED });
     window.close();
     return;
   }

@@ -2,11 +2,12 @@
   "manifest_version": 2,
   "name": "Download with yt-dlp",
   "description": "Download YouTube, Twitter/X and Reddit videos with yt-dlp from a link's right-click menu or the address bar.",
-  "version": "1.17",
+  "version": "1.18",
   "browser_specific_settings": {
     "gecko": {
       "id": "ytdlp-menu@local",
       "strict_min_version": "140.0",
+      "update_url": "https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/updates.json",
       "data_collection_permissions": {
         "required": [
           "browsingActivity"

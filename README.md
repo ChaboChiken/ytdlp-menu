@@ -21,42 +21,27 @@ Files go where Firefox saves downloads, and it asks for a folder if Firefox is s
 
 Works with regular Firefox, version 140 or newer. Snap and Flatpak versions are not supported.
 
-    unzip ytdlp-menu-*.zip
-    ./ytdlp-menu/install.sh
+    git clone https://github.com/ChaboChiken/ytdlp-menu.git ~/ytdlp-menu
+    ~/ytdlp-menu/install.sh
 
-Do not run it with sudo; it asks for your password itself. On Debian,
-Arch and CachyOS, then quit Firefox completely and open it again. If the button is missing after the first install on
-Arch or CachyOS, do that once more. On other systems, Firefox asks right away whether to add the extension.
+Without git, use **Code > Download ZIP** on the GitHub page, unpack it and run its `install.sh`. Do not run it with sudo;
+it asks for your password itself. At the end, Firefox asks whether to add the extension.
 
-It downloads yt-dlp and Deno from their official GitHub releases (about 90 MB), and installs ffmpeg, gifsicle, curl and
-unzip from your distribution if they are missing.
+It downloads the extension signed by Mozilla, yt-dlp and Deno from their official GitHub releases (about 90 MB), and
+installs ffmpeg, gifsicle, curl and unzip from your distribution if they are missing.
 
 ## Install on Windows 10 or 11
 
 You need the normal Firefox, version 140 or newer, from mozilla.org. The Microsoft Store version has not been tested.
 
-1. **Get the files.** Use a package with a signed copy of the extension (a file with `signed` in its name) if you were
-   given one. Otherwise click **Code > Download ZIP** on the GitHub page.
-2. **Unpack the whole zip** (right-click > Extract All) to a folder you will keep, such as Documents. The installer does
-   not work from inside the zip.
+1. **Get the files:** click **Code > Download ZIP** on the GitHub page.
+2. **Unpack the whole zip** (right-click > Extract All). The installer does not work from inside the zip.
 3. **Double-click `install.bat`.** If Windows warns about an unknown publisher, choose **More info > Run anyway**. It
    needs no administrator rights, but Windows may ask for permission while it installs Python, yt-dlp, ffmpeg and Deno
    with winget. Programs you already have are kept.
-4. **Add the extension.** With a signed copy, Firefox opens and asks whether to add it. Without one, see below.
-5. **Quit Firefox completely and open it again**, so that it finds the newly installed programs.
+4. **Firefox opens and asks whether to add the extension.** Agree.
 
-### Without a signed copy
-
-The normal Firefox for Windows refuses extensions that Mozilla has not signed, and no setting changes that. (Some Linux
-distributions build Firefox without this rule for extensions in system folders.) There are two ways around it:
-
-- **For one session, in any Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and
-  choose `manifest.json` in the `extension` folder. It is gone when you quit Firefox, so repeat this next time.
-- **Permanently, in Firefox Developer Edition, Nightly or ESR:** open `about:config`, set
-  `xpinstall.signatures.required` to `false`, then open `about:addons`, click the cog, choose **Install Add-on From
-  File** and pick `ytdlp-menu-unsigned.xpi`, which `install.bat` made. This turns the check off for all extensions.
-
-### If something goes wrong
+If something goes wrong:
 
 - **"winget is missing":** install **App Installer** from the Microsoft Store and run `install.bat` again.
 - **The button does not appear:** it only shows on video pages of YouTube, Twitter/X and Reddit, inside the address bar.
@@ -65,14 +50,21 @@ distributions build Firefox without this rule for extensions in system folders.)
 
 ## Update
 
-**Check for updates** at the top of the panel's settings compares your version with the one on GitHub.
+- **The extension** updates itself: Firefox looks for a new version about once a day and installs it without a restart.
+  **Check for updates** at the top of the panel's settings does it right away.
+- **The helper** is updated by running the installer again: `git -C ~/ytdlp-menu pull` and `~/ytdlp-menu/install.sh` on
+  Linux, or a freshly downloaded zip on Windows. The panel says so when that is necessary.
+- **yt-dlp** has its own **Update** button in the panel's settings.
 
-On Linux, install a new version from your clone of the repository, then quit Firefox completely and open it again:
+## Try out changes
 
-    git -C ~/ytdlp-menu pull
-    ~/ytdlp-menu/install.sh
+The installers normally add the released extension. `./install.sh --from-source` adds the one in this folder instead,
+which only the Firefox packages of Debian (firefox-esr), Arch and CachyOS allow. `install.bat -FromSource` installs only
+the helper. In any Firefox, the extension can be loaded until you quit it: open `about:debugging#/runtime/this-firefox`,
+click **Load Temporary Add-on** and choose `extension/manifest.json`.
 
-On Windows, download and unpack the new version and run its `install.bat`. Then add the extension again as above.
+A new version number in `extension/manifest.json` on the main branch starts `.github/workflows/release.yml`, which tests it
+on Windows, has Mozilla sign it and publishes it to everyone.
 
 ## Good to know
 

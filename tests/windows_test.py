@@ -1,5 +1,5 @@
 """Tests the installed helper and the extension on Windows, in real Firefox. Run by .github/workflows/windows.yml."""
-import json, os, shutil, struct, subprocess, sys, tempfile, time, traceback, winreg
+import json, os, shutil, struct, subprocess, sys, tempfile, time, traceback, urllib.request, winreg
 from pathlib import Path
 from selenium import webdriver
 from selenium.common.exceptions import WebDriverException
@@ -141,7 +141,10 @@ def test_firefox():
             if "Checking" not in text(driver, "extension-version"):
                 break
         shown = text(driver, "extension-version")
-        check("update check of the extension", "Up to date" in shown or "is available" in shown, shown)
+        newest = urllib.request.urlopen("https://github.com/ChaboChiken/ytdlp-menu/releases/latest").url
+        expected = ("Up to date", "is available") if "/tag/" in newest else ("Could not check",)
+        check("update check of the extension", any(e in shown for e in expected), (shown, newest))
+        check("helper is new enough", "outdated" not in text(driver, "status"), text(driver, "status"))
         height = driver.execute_script("return document.body.offsetHeight")
         check("settings page fits", height <= 600, height)
         started = driver.execute_async_script(

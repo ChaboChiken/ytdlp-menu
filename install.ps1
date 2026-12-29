@@ -1,9 +1,24 @@
 # Installs the "Download with yt-dlp" Firefox extension and its helper for the current Windows user.
 # Needs no administrator rights. Start it through install.bat.
+# -FromSource skips the signed copy, for testing changes.
+param([switch]$FromSource)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-$signed = Get-ChildItem -Filter '*signed*.xpi' | Where-Object Name -notlike '*unsigned*' | Select-Object -First 1
+# The newest extension signed by Mozilla, else one that came with this folder.
+$signed = $null
+if (-not $FromSource) {
+    $file = "$env:TEMP\ytdlp-menu-signed.xpi"
+    try {
+        $ProgressPreference = 'SilentlyContinue'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing -OutFile $file `
+            https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu-signed.xpi
+        $signed = Get-Item $file
+    } catch {
+        $signed = Get-ChildItem -Filter '*signed*.xpi' | Where-Object Name -notlike '*unsigned*' | Select-Object -First 1
+    }
+}
 $firefox = foreach ($root in 'HKCU:', 'HKLM:') {
     $key = "$root\Software\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe"
     if (Test-Path $key) { (Get-ItemProperty $key).'(default)' }
@@ -69,12 +84,12 @@ if (-not $signed) {
     Rename-Item ytdlp-menu-unsigned.zip ytdlp-menu-unsigned.xpi
     Write-Host @"
 
-The helper is installed, but this folder has no copy of the extension signed by Mozilla.
+The helper is installed, but not a copy of the extension signed by Mozilla.
 The normal Firefox for Windows only keeps signed extensions. To use this one until you quit Firefox:
   1. Open about:debugging#/runtime/this-firefox in Firefox.
   2. Click "Load Temporary Add-on" and choose this file:
      $PSScriptRoot\extension\manifest.json
-README.md explains the permanent ways.
+That is needed again each time. If the download failed, run install.bat again later.
 "@
     exit
 }

@@ -1,7 +1,10 @@
 name: Windows
 on:
+  workflow_call:
   workflow_dispatch:
   push:
+    # On main, the release runs it.
+    branches-ignore: [main]
     paths: [extension/**, ytdlp_menu.py, install.ps1, "*.bat", tests/windows*, .github/workflows/windows.yml]
 permissions:
   contents: read
@@ -10,7 +13,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Hide the machine's own Python, which most people do not have
         shell: pwsh
         run: |
@@ -21,7 +24,7 @@ jobs:
           }
       - name: Install as a user would
         shell: cmd
-        run: install.bat < nul
+        run: install.bat -FromSource < nul
       - name: Test yt-dlp
         shell: pwsh
         env:

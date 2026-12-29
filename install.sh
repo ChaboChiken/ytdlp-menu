@@ -1,12 +1,14 @@
 #!/bin/bash
 # Installs the "Download with yt-dlp" Firefox extension and its helper. Linux only.
 # Run as your normal user; it asks for your password for the system-wide parts.
+# With --from-source, it installs the extension from this folder instead of the released one; not every Firefox allows that.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 ID="ytdlp-menu@local"
 EXT_DIR="/usr/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}"
 LIB=/usr/local/lib/ytdlp-menu
+RELEASE=https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu-signed.xpi
 BIN="$HOME/.local/bin"
 
 die() { echo "Error: $*" >&2; exit 1; }
@@ -53,15 +55,26 @@ PY
 ) || die "could not read $firefox/omni.ja to see which extensions this Firefox accepts. Nothing was installed."
 accepts() { [[ $constants == *"$1"* ]]; } # does this Firefox build have the given setting?
 etc="/etc/$(basename "$firefox")"
-signed=$(find . -maxdepth 1 -name '*signed*.xpi' ! -name '*unsigned*' -print -quit)
-if compgen -G "$etc/*.js" >/dev/null && accepts "MOZ_UNSIGNED_SYSTEM_SCOPE: true"; then
+signed=
+if [ "${1-}" != --from-source ]; then
+  # The newest release signed by Mozilla, which Firefox keeps up to date; else one that came with this folder.
+  download=$(mktemp -d)
+  if python3 -I -c 'import sys, urllib.request as r; r.urlretrieve(*sys.argv[1:])' \
+      "$RELEASE" "$download/ytdlp-menu-signed.xpi" 2>/dev/null; then
+    signed=$download/ytdlp-menu-signed.xpi
+  else
+    rm -rf "$download"
+    signed=$(find "$PWD" -maxdepth 1 -name '*signed*.xpi' ! -name '*unsigned*' -print -quit)
+  fi
+fi
+if [ -n "$signed" ]; then
+  method=signed   # any Firefox
+elif compgen -G "$etc/*.js" >/dev/null && accepts "MOZ_UNSIGNED_SYSTEM_SCOPE: true"; then
   method=system   # Debian
 elif accepts "MOZ_UNSIGNED_APP_SCOPE: true"; then
   method=app      # Arch, CachyOS
-elif [ -n "$signed" ]; then
-  method=signed   # any other Firefox
 else
-  die "this Firefox ($firefox) only accepts extensions signed by Mozilla, and this package has no signed copy.
+  die "this Firefox ($firefox) only accepts extensions signed by Mozilla, and no signed copy could be downloaded.
 The Firefox packages of Debian (firefox-esr), Arch and CachyOS work without one. Nothing was installed."
 fi
 echo "Using Firefox in $firefox"
@@ -145,6 +158,14 @@ PY
     fi
     ;;
   signed)
+    # Earlier installers put unsigned copies in system folders. Firefox prefers the signed one in the profile, so they
+    # can go once that is there; before, removing them would also make Firefox forget the settings.
+    if compgen -G "$HOME/.mozilla/firefox/*/extensions/$ID.xpi" >/dev/null ||
+        compgen -G "$HOME/.config/mozilla/firefox/*/extensions/$ID.xpi" >/dev/null; then
+      sudo rm -rf "$EXT_DIR/$ID"
+      sudo rm -f "$firefox/browser/extensions/$ID.xpi" "$etc/ytdlp-menu.js" "$firefox/browser/defaults/preferences/ytdlp-menu.js"
+    fi
+    rm -rf "$work"
     echo "Done. Firefox now asks whether to add the extension."
     exec "$path" "$(readlink -f "$signed")"
     ;;

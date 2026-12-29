@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Firefox native messaging host: downloads a video link with yt-dlp."""
 import compileall, configparser, html, json, math, os, re, secrets, shutil, signal, struct, subprocess, sys, tempfile
-import threading, time, urllib.error, urllib.request, zipfile
+import threading, time, urllib.request, zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -37,6 +37,8 @@ if WINDOWS:
 os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", os.defpath)])
 
 
+# Raised whenever the extension needs something new from this file; panel.js has the number it needs.
+HELPER = 2
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it")
@@ -539,6 +541,16 @@ def marked_ranges(run, kinds):
     return ranges
 
 
+def newest_release(repo):
+    """The address of a GitHub repository's newest release, which ends in its version, or "" if there is none."""
+    page = urllib.request.Request(f"https://github.com/{repo}/releases/latest", method="HEAD")
+    try:
+        with urllib.request.urlopen(page, timeout=6) as response:
+            return response.url
+    except OSError:
+        return ""
+
+
 def newest_version():
     """The newest yt-dlp that update_ytdlp() could install, or "" if that cannot be found out."""
     try:
@@ -548,10 +560,7 @@ def newest_version():
                                    "--disable-interactivity"], stdin=subprocess.DEVNULL, capture_output=True,
                                   encoding="utf-8", errors="replace", timeout=15, **QUIET).stdout
         else:
-            # Leads to the page of the newest release, which has the version in its address.
-            page = urllib.request.Request("https://github.com/yt-dlp/yt-dlp/releases/latest", method="HEAD")
-            with urllib.request.urlopen(page, timeout=6) as response:
-                text = response.url
+            text = newest_release("yt-dlp/yt-dlp")
     except (OSError, subprocess.TimeoutExpired):
         return ""
     match = re.search(r"\b\d{4}\.\d{1,2}\.\d{1,2}(\.\d+)?\b", text)
@@ -574,44 +583,14 @@ def version_status():
     return {"version": version, "newest": newest, "outdated": newer(newest, version)}
 
 
-def published_manifest():
-    """The extension's manifest.json in the GitHub repository.
-
-    Raises PermissionError if GitHub does not show it to this user, and other OSErrors if it cannot be reached.
-    """
-    path, kind = f"repos/{REPO}/contents/extension/manifest.json", "application/vnd.github.raw+json"
-    refused = None
-    try:
-        request = urllib.request.Request(f"https://api.github.com/{path}", headers={"Accept": kind})
-        with urllib.request.urlopen(request, timeout=6) as response:
-            return response.read().decode()
-    except urllib.error.HTTPError as error:
-        refused = error  # not found: private; forbidden: too many requests from this address
-    # GitHub's own program knows the user's login, which a private repository needs.
-    if gh := shutil.which("gh"):
-        run = subprocess.run([gh, "api", "--hostname", "github.com", "-H", f"Accept: {kind}", path],
-                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
-                             timeout=10, env={**os.environ, "GH_PROMPT_DISABLED": "1"}, **QUIET)
-        if run.returncode == 0:
-            return run.stdout
-    if refused.code == 404:
-        raise PermissionError
-    raise refused
-
-
 def extension_status(version):
-    """Whether the repository has a newer version of the extension than this one."""
+    """Whether a newer version of the extension than this one has been released."""
     if not isinstance(version, str) or not re.fullmatch(r"\d+(\.\d+){0,3}", version):
         return {"ok": False, "error": "Unknown version."}
-    try:
-        newest = json.loads(published_manifest())["version"]
-        if not re.fullmatch(r"\d+(\.\d+){0,3}", newest):
-            raise ValueError
-    except PermissionError:
-        return {"ok": False, "error": "Run “gh auth login” first"}
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+    newest = re.search(r"/tag/v(\d+(\.\d+){0,3})$", newest_release(REPO))
+    if not newest:
         return {"ok": False, "error": "Could not check GitHub"}
-    return {"ok": True, "newest": newest, "outdated": newer(newest, version)}
+    return {"ok": True, "newest": newest[1], "outdated": newer(newest[1], version)}
 
 
 def ytdlp_version(command):
@@ -903,7 +882,7 @@ def answer(message):
     if action == "download":
         return start_download(message)
     if action == "status":
-        return {"ok": True, "jobs": current_jobs()}
+        return {"ok": True, "jobs": current_jobs(), "helper": HELPER}
     if action == "cancel":
         return cancel(message.get("id"))
     if action == "version":
