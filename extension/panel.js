@@ -586,11 +586,22 @@ async function showPlaylist() {
   for (const button of document.querySelectorAll("[data-playlist]")) button.hidden = false;
   const [size] = await browser.tabs.executeScript(tab.id, { code: `(${findPlaylistSize})()` }).catch(() => []);
   const show = (...parts) => { $("playlist-size").textContent = parts.filter(Boolean).map((part) => ` · ${part}`).join(""); };
-  show(size && `${size} videos`);
-  const { ok, videos, mp4, mp3 } = await browser.runtime.sendMessage({ action: "estimate", url: tab.url });
-  if (!ok) return;
+  const buttons = document.querySelectorAll("[data-playlist]");
+  show(size && `${size} videos`, "size");
+  const spinner = document.createElement("i");
+  spinner.className = "spinner";
+  // Before the word "size"; the next text replaces both.
+  const text = $("playlist-size").firstChild;
+  text.splitText(text.length - 4).before(spinner);
+  for (const button of buttons) button.title = "Checking size…";
+  const { ok, videos, mp4, mp3 } = await browser.runtime.sendMessage({ action: "estimate", url: tab.url }).catch(() => ({}));
+  for (const button of buttons) button.title = "";
+  if (!ok) {
+    show(size && `${size} videos`);
+    return;
+  }
   show(size ? `${size} videos` : several(videos, "video"), mp4 && `~${formatSize(mp4)}`);
-  for (const button of document.querySelectorAll("[data-playlist]")) {
+  for (const button of buttons) {
     const bytes = { mp4, mp3 }[button.dataset.mode];
     if (bytes) button.title = `About ${formatSize(bytes)}`;
   }
