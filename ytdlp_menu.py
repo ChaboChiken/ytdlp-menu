@@ -642,7 +642,9 @@ def fetch(job, url, arguments, folder, cookies, length):
     first = run
     silent = "unable to obtain file audio codec" in run.stderr
     pictures = any(NO_VIDEO in line or "There is no video in this post" in line for line in errors_of(run))
-    if not worked(run) and not silent and not pictures and cookies:
+    # Asking again right away only prolongs this.
+    refused = on_site(url, "instagram.com", "tiktok.com") and "HTTP Error 429" in run.stderr
+    if not worked(run) and not silent and not pictures and not refused and cookies:
         if not job.position:
             notify("Download failed, retrying without cookies", 4)
         job.update(stage="Trying again", percent=None)
@@ -653,6 +655,10 @@ def fetch(job, url, arguments, folder, cookies, length):
         raise Failed("This video has no sound, so there is no mp3 to save.")
     if pictures and on_site(url, "instagram.com"):
         raise Failed("This post has no video, only pictures.")
+    if refused:
+        raise Failed("The site refuses more requests for now, which is common without a login. "
+                     + ("Log in to it in Firefox, or wait a while if you are." if cookies else
+                        "Turn on “Use my Firefox logins” in the panel’s settings."), f" (log: {LOG})")
     elif not cookies and re.search(r"cookies|sign in|log ?in|blocked", run.stderr, re.I):
         raise Failed("The site wants a login. Turn on “Use my Firefox logins” in the panel’s settings.")
     # The try with cookies says more than the anonymous one, which often just asks to sign in.
