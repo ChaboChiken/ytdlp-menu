@@ -69,17 +69,6 @@ If something goes wrong:
   let extensions do that. When there is a new one, the panel shows **Update downloader**; one click installs it. Only copies from before 1.22 need the installer once more: download the zip again and run it.
 - **yt-dlp** has its own **Update** button in the panel's settings.
 
-## Try out changes
-
-The installers normally add the released extension. `./install.sh --from-source` adds the one in this folder instead,
-which only the Firefox packages of Debian (firefox-esr), Arch and CachyOS allow. `install.bat -FromSource` installs only
-the downloader. In any Firefox, the extension can be loaded until you quit it: open `about:debugging#/runtime/this-firefox`,
-click **Load Temporary Add-on** and choose `extension/manifest.json`.
-
-A new version number in `extension/manifest.json` on the main branch starts `.github/workflows/release.yml`, which tests it
-on Windows, has Mozilla sign it and publishes it to everyone. It needs an entry in `CHANGELOG.md`, which is shown on the
-release page.
-
 ## Good to know
 
 - **Firefox says it collects browsing activity.** Mozilla requires that notice because the extension hands the video's
