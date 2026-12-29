@@ -146,9 +146,7 @@ def test_firefox():
         check("settings page fits", height <= 600, height)
         started = driver.execute_async_script(
             "const done = arguments[0];"
-            "window.wrappedJSObject.eval(`browser.runtime.sendMessage({url: '" + VIDEO + "late', mode: 'mp4'})"
-            ".then((e) => { document.title = 'sent:' + e; })`);"
-            "const wait = () => document.title.startsWith('sent:') ? done(document.title) : setTimeout(wait, 200); wait();")
+            "browser.runtime.sendMessage({url: '" + VIDEO + "late', mode: 'mp4'}).then((e) => done('sent:' + e));")
         check("download starts from the extension", started == "sent:null", started)
     finally:
         driver.quit()
@@ -179,7 +177,8 @@ def test_downloads():
     check("no leftovers", not list(DOWNLOADS.glob(".ytdlp-menu-*")), list(DOWNLOADS.glob(".ytdlp-menu-*")))
 
 
-for test in (test_real_ytdlp, install_stand_in, test_firefox, test_downloads):
+# The first runs inside GitHub's own process group, which programs are not allowed to leave.
+for test in ((test_real_ytdlp,) if "--inside" in sys.argv else (install_stand_in, test_firefox, test_downloads)):
     try:
         test()
     except Exception as error:

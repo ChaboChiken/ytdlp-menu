@@ -11,17 +11,43 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Hide the machine's own Python, which most people do not have
+        shell: pwsh
+        run: |
+          "PYTHON=$((Get-Command python.exe).Source)" >> $env:GITHUB_ENV
+          foreach ($scope in 'Machine', 'User') {
+            $path = [Environment]::GetEnvironmentVariable('Path', $scope) -split ';' | Where-Object { $_ -notlike '*python*' }
+            [Environment]::SetEnvironmentVariable('Path', ($path -join ';'), $scope)
+          }
       - name: Install as a user would
         shell: cmd
         run: install.bat < nul
-      - name: Test
-        shell: cmd
+      - name: Test yt-dlp
+        shell: pwsh
         env:
           PYTHONUTF8: "1"
         run: |
-          python -m pip install --quiet selenium setuptools wheel
-          python tests\windows_test.py
+          & $env:PYTHON -m pip install --quiet selenium setuptools wheel
+          & $env:PYTHON tests\windows_test.py --inside
+      - name: Test Firefox and downloads
+        if: always()
+        shell: pwsh
+        run: |
+          # Started through WMI, it runs outside GitHub's process group and with a fresh PATH, as on a normal PC.
+          Set-Content run.cmd @"
+          @echo off
+          cd /d "$PWD"
+          set PYTHONUTF8=1
+          set "GECKOWEBDRIVER=$env:GECKOWEBDRIVER"
+          "$env:PYTHON" tests\windows_test.py > result.txt 2>&1
+          echo %errorlevel% > exit.txt
+          "@
+          Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd /c `"$PWD\run.cmd`"" } | Out-Null
+          for ($i = 0; $i -lt 480 -and -not (Test-Path exit.txt); $i++) { Start-Sleep 1 }
+          Get-Content result.txt -Encoding utf8
+          exit [int](Get-Content exit.txt)
       - name: Uninstall
+        if: always()
         shell: cmd
         run: |
           uninstall.bat < nul

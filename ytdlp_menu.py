@@ -853,11 +853,17 @@ def background(job_id, mode, *arguments):
 def start(mode, *arguments):
     """Start background() in a process that outlives this host and Firefox itself; returns the job's id."""
     job_id = secrets.token_hex(8)
-    detach = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB}
-              if WINDOWS else {"start_new_session": True})
-    subprocess.Popen([sys.executable, "-X", "utf8", os.path.abspath(__file__), "--background", job_id, mode,
-                      *arguments],
-                     stdin=subprocess.DEVNULL, **detach, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    command = [sys.executable, "-X", "utf8", os.path.abspath(__file__), "--background", job_id, mode, *arguments]
+    silent = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)
+    if WINDOWS:
+        try:
+            subprocess.Popen(command, creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB,
+                             **silent)
+        except PermissionError:
+            # Whatever started Firefox does not let programs outlive it, so this one stops together with Firefox.
+            subprocess.Popen(command, **QUIET, **silent)
+    else:
+        subprocess.Popen(command, start_new_session=True, **silent)
     return job_id
 
 
