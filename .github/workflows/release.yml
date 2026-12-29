@@ -28,6 +28,14 @@ jobs:
           if [ "$new" = true ] && ! grep -qxF "## $version" CHANGELOG.md; then
             echo "::error::CHANGELOG.md says nothing about $version."; exit 1
           fi
+          # Without a higher number, the panel would not offer the changed helper to anyone.
+          helper=extension/ytdlp_menu.py
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$new" = true ] && gh api "repos/$GITHUB_REPOSITORY/contents/$helper?ref=$last" \
+              -H 'Accept: application/vnd.github.raw+json' > last.py && ! cmp -s last.py $helper &&
+              [ "$(grep '^HELPER = ' last.py)" = "$(grep '^HELPER = ' $helper)" ]; then
+            echo "::error::The helper has changed since $last, but not its HELPER number."; exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
   test:
@@ -70,7 +78,7 @@ jobs:
           cat updates.json
           # Everything needed for an installation; the installers prefer a newer signed copy if there is one.
           git archive --prefix=ytdlp-menu/ --add-file=ytdlp-menu-signed.xpi -o ytdlp-menu.zip HEAD \
-            README.md extension install.bat install.ps1 install.sh uninstall.bat uninstall.sh ytdlp_menu.py
+            README.md extension install.bat install.ps1 install.sh uninstall.bat uninstall.sh
           # This version's part of the changelog. Line breaks within a paragraph would show on the release page.
           awk -v heading="## $VERSION" '/^## /{on = $0 == heading; next} on' CHANGELOG.md |
             awk '/^  /{sub(/^ +/, " "); printf "%s", $0; next} {printf "%s%s", (NR > 1 ? "\n" : ""), $0} END {print ""}' |

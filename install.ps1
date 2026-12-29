@@ -60,7 +60,7 @@ foreach ($tool in 'yt-dlp', 'ffmpeg', 'deno') {
 
 $target = "$env:LOCALAPPDATA\ytdlp-menu"
 New-Item -ItemType Directory -Force $target | Out-Null
-Copy-Item ytdlp_menu.py $target -Force
+Copy-Item extension\ytdlp_menu.py $target -Force
 # Firefox cannot start Python scripts directly on Windows. The folder variable keeps user names with
 # special characters out of the file.
 $launcher = $python.Replace($env:LOCALAPPDATA, '%LOCALAPPDATA%')
@@ -84,7 +84,7 @@ if (-not $signed) {
     Rename-Item ytdlp-menu-unsigned.zip ytdlp-menu-unsigned.xpi
     Write-Host @"
 
-The helper is installed, but not a copy of the extension signed by Mozilla.
+The downloader is installed, but not a copy of the extension signed by Mozilla.
 The normal Firefox for Windows only keeps signed extensions. To use this one until you quit Firefox:
   1. Open about:debugging#/runtime/this-firefox in Firefox.
   2. Click "Load Temporary Add-on" and choose this file:

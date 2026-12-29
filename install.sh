@@ -1,13 +1,14 @@
 #!/bin/bash
 # Installs the "Download with yt-dlp" Firefox extension and its helper. Linux only.
-# Run as your normal user; it asks for your password for the system-wide parts.
+# Run as your normal user; it asks for your password if it needs to change something system-wide.
 # With --from-source, it installs the extension from this folder instead of the released one; not every Firefox allows that.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 ID="ytdlp-menu@local"
 EXT_DIR="/usr/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}"
-LIB=/usr/local/lib/ytdlp-menu
+# In your own folder, so that the helper can be updated from the panel.
+LIB="$HOME/.local/share/ytdlp-menu"
 RELEASE=https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu-signed.xpi
 BIN="$HOME/.local/bin"
 
@@ -115,20 +116,22 @@ else
 fi
 
 # --- Helper and extension
-cat > "$work/ytdlp_menu.json" <<JSON
-{
-  "name": "ytdlp_menu",
-  "description": "Download videos with yt-dlp",
-  "path": "$LIB/ytdlp_menu.py",
-  "type": "stdio",
-  "allowed_extensions": ["$ID"]
-}
-JSON
-sudo install -D -m755 ytdlp_menu.py "$LIB/ytdlp_menu.py"
-for lib in /usr/lib /usr/lib64; do
-  [ "$lib" = /usr/lib ] || [ -d "$lib/mozilla" ] || continue
-  sudo install -D -m644 "$work/ytdlp_menu.json" "$lib/mozilla/native-messaging-hosts/ytdlp_menu.json"
+python3 -I - "$LIB/ytdlp_menu.py" "$ID" > "$work/ytdlp_menu.json" <<'PY'
+import json, sys
+print(json.dumps({"name": "ytdlp_menu", "description": "Download videos with yt-dlp", "path": sys.argv[1],
+                  "type": "stdio", "allowed_extensions": [sys.argv[2]]}, indent=2))
+PY
+install -D -m755 extension/ytdlp_menu.py "$LIB/ytdlp_menu.py"
+install -D -m644 "$work/ytdlp_menu.json" "$HOME/.mozilla/native-messaging-hosts/ytdlp_menu.json"
+# Earlier installers put the helper in system folders.
+old=()
+for file in /usr/local/lib/ytdlp-menu /usr/lib{,64}/mozilla/native-messaging-hosts/ytdlp_menu.json; do
+  if [ -e "$file" ]; then old+=("$file"); fi
 done
+if [ ${#old[@]} -gt 0 ]; then
+  echo "Removing the old downloader from the system folders"
+  sudo rm -rf "${old[@]}"
+fi
 
 # Firefox normally looks for new extensions in these folders only after an update;
 # extensions.startupScanScopes makes it look at every start (8: system folder, 4: program folder).
@@ -162,8 +165,12 @@ PY
     # can go once that is there; before, removing them would also make Firefox forget the settings.
     if compgen -G "$HOME/.mozilla/firefox/*/extensions/$ID.xpi" >/dev/null ||
         compgen -G "$HOME/.config/mozilla/firefox/*/extensions/$ID.xpi" >/dev/null; then
-      sudo rm -rf "$EXT_DIR/$ID"
-      sudo rm -f "$firefox/browser/extensions/$ID.xpi" "$etc/ytdlp-menu.js" "$firefox/browser/defaults/preferences/ytdlp-menu.js"
+      old=()
+      for file in "$EXT_DIR/$ID" "$firefox/browser/extensions/$ID.xpi" "$etc/ytdlp-menu.js" \
+          "$firefox/browser/defaults/preferences/ytdlp-menu.js"; do
+        if [ -e "$file" ]; then old+=("$file"); fi
+      done
+      if [ ${#old[@]} -gt 0 ]; then sudo rm -rf "${old[@]}"; fi
     fi
     rm -rf "$work"
     echo "Done. Firefox now asks whether to add the extension."

@@ -20,12 +20,12 @@ Download **[ytdlp-menu.zip](https://github.com/ChaboChiken/ytdlp-menu/releases/d
     unzip ytdlp-menu.zip
     ./ytdlp-menu/install.sh
 
-Do not use sudo; it asks for your password itself. At the end, Firefox asks whether to add the extension.
+Do not use sudo; it asks for your password itself if it needs it. At the end, Firefox asks whether to add the extension.
 
 The installer also adds what is missing of yt-dlp, ffmpeg, Deno and, on Windows, Python.
 
 ## Update
 
-Firefox updates the extension by itself. If the panel says that the helper is outdated, download the zip again and run the installer once more.
+Firefox updates the extension by itself. If the panel shows **Update downloader**, click it. If it says to run the installer again, which happens with versions before 1.22, download the zip again and run the installer once more.
 
 More help is in the [README](https://github.com/ChaboChiken/ytdlp-menu#readme). The other files below are for Firefox and the installer; you do not need them.

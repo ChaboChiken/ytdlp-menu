@@ -201,8 +201,28 @@ def test_downloads():
     check("no leftovers", not list(DOWNLOADS.glob(".ytdlp-menu-*")), list(DOWNLOADS.glob(".ytdlp-menu-*")))
 
 
+def test_helper_update():
+    installed = Path(host()).with_name("ytdlp_menu.py")
+    code = installed.read_bytes().decode()
+    number = ask({"action": "status"})["helper"]
+    newer = code.replace(f"\nHELPER = {number}\n", f"\nHELPER = {number + 1}\n")
+    reply = ask({"action": "update-helper", "code": newer.replace("def main", "def main(")})
+    check("a broken downloader is refused", "does not start" in reply.get("error", "") and installed.read_bytes().decode() == code, reply)
+    job = ask({"url": VIDEO + "slow", "mode": "mp4"})["id"]
+    time.sleep(3)
+    reply = ask({"action": "update-helper", "code": newer})
+    status = ask({"action": "status"})
+    check("the helper updates itself", reply["ok"] and status["helper"] == number + 1, (reply, status))
+    check("downloads continue meanwhile", any(j["id"] == job and j["state"] == "running" for j in status["jobs"]), status)
+    ask({"action": "cancel", "id": job})
+    finish(job, 20)
+    check("no older helper", not ask({"action": "update-helper", "code": code})["ok"])
+    check("no leftovers of the update", not list(installed.parent.glob("new-*")))
+    installed.write_bytes(code.encode())
+
+
 # The first runs inside GitHub's own process group, which programs are not allowed to leave.
-for test in ((test_real_ytdlp,) if "--inside" in sys.argv else (install_stand_in, test_firefox, test_downloads)):
+for test in ((test_real_ytdlp,) if "--inside" in sys.argv else (install_stand_in, test_firefox, test_downloads, test_helper_update)):
     try:
         test()
     except Exception as error:

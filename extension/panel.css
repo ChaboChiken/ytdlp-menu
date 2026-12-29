@@ -316,6 +316,12 @@ fieldset label:has(:focus-visible) { outline: 2px solid var(--text); outline-off
 .job { display: flex; align-items: center; gap: 6px; padding: 8px 6px 8px 10px; border-radius: 8px; background: var(--card); }
 .job div { flex: 1; min-width: 0; }
 .job b { overflow: hidden; text-overflow: ellipsis; }
+#helper-row { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 8px; background: var(--card); }
+#helper-row[hidden] { display: none; }
+#helper-row span { flex: 1; min-width: 0; }
+#helper-row small { white-space: normal; overflow-wrap: anywhere; }
+#helper-row.error small { color: var(--error); }
+#helper-row button { width: auto; padding: 6px 10px; }
 .job small { display: -webkit-box; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .job[data-state="failed"] small, #version.error { color: var(--error); }
 .job .icon { flex: none; width: 28px; height: 28px; background: none; color: var(--muted); }

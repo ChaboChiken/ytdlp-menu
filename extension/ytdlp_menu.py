@@ -40,7 +40,8 @@ if WINDOWS:
 os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", os.defpath)])
 
 
-# Raised whenever the extension needs something new from this file; panel.js has the number it needs.
+# To be raised with every released change to this file. The panel offers to update an installed copy with a lower number
+# to the one that comes with the extension.
 HELPER = 6
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
@@ -1180,6 +1181,33 @@ def start_download(message):
     return {"ok": True, "id": start(mode, url, str(firefox_profile() or ""), json.dumps(options))}
 
 
+def update_helper(code):
+    """Replace this file by the newer one that came with the extension, after a test whether that one works."""
+    number = re.search(r"^HELPER = (\d+)$", code, re.M) if isinstance(code, str) else None
+    if not number or int(number[1]) <= HELPER:
+        return {"ok": False, "error": "There is no newer downloader."}
+    here, new = Path(__file__).resolve(), None
+    try:
+        handle, new = tempfile.mkstemp(prefix="new-", suffix=".py", dir=here.parent)
+        with open(handle, "w", encoding="utf-8", newline="") as file:
+            file.write(code)
+        question = json.dumps({"action": "status"}).encode()
+        run = subprocess.run([sys.executable, "-X", "utf8", new], input=struct.pack("=I", len(question)) + question,
+                             capture_output=True, timeout=20, **QUIET)
+        if json.loads(run.stdout[4:] or "{}").get("helper") != int(number[1]):
+            return {"ok": False, "error": "The new downloader does not start, so the old one was kept."}
+        shutil.copymode(here, new)
+        os.replace(new, here)
+        return {"ok": True}
+    except (ValueError, subprocess.TimeoutExpired):
+        return {"ok": False, "error": "The new downloader does not start, so the old one was kept."}
+    except OSError as error:
+        return {"ok": False, "error": f"The downloader could not be updated ({error}). Run the installer again."}
+    finally:
+        if new:
+            Path(new).unlink(missing_ok=True)
+
+
 def start_update():
     # Downloads in progress still load parts of the version that would be replaced.
     if any(job["state"] == "running" for job in current_jobs()):
@@ -1216,6 +1244,8 @@ def answer(message):
         return extension_status(message.get("version"))
     if action == "update":
         return start_update()
+    if action == "update-helper":
+        return update_helper(message.get("code"))
     return {"ok": False, "error": "Unknown request."}
 
 

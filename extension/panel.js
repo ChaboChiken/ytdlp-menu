@@ -107,7 +107,7 @@ async function showThumbnail(tab, url) {
 }
 
 let IDLE = "Follows Firefox’s download settings";
-const OLD_HELPER = "The helper is outdated: run the installer again";
+const OLD_HELPER = "The downloader is outdated: run the installer again";
 const CONTINUES = "It continues if you close this panel";
 
 function showStatus(text, kind = "") {
@@ -267,25 +267,34 @@ async function readPlayer() {
 // ---- Running downloads ----
 
 // Stays open as long as the panel; the downloads themselves do not depend on it.
-const helper = browser.runtime.connectNative("ytdlp_menu");
+let helper = null;
+let nextStatus = null;
 const ask = (action, details = {}) => { try { helper.postMessage({ action, ...details }); } catch { /* it has quit */ } };
 // Ids of the ended downloads that were closed here.
 const closed = new Set();
 let updateJob = null;
-// Firefox updates the extension by itself, but not the helper. This is the HELPER number in ytdlp_menu.py.
-const NEEDED_HELPER = 6;
+// Firefox updates the extension by itself, but not the installed helper. The newest one comes with the extension.
+let newHelper = null;
+fetch("ytdlp_menu.py").then((response) => response.text()).then((code) => {
+  newHelper = { code, number: Number(code.match(/^HELPER = (\d+)$/m)[1]) };
+});
 
-helper.onMessage.addListener((reply) => {
+function connect() {
+  clearTimeout(nextStatus);
+  helper?.disconnect();
+  helper = browser.runtime.connectNative("ytdlp_menu");
+  helper.onMessage.addListener(onReply);
+  ask("status");
+}
+
+function onReply(reply) {
   if (reply.action === "status" && reply.ok) {
     // An older one would only download the video itself.
     if (reply.helper >= 4) showPlaylist();
-    if ((reply.helper ?? 0) < NEEDED_HELPER && IDLE !== OLD_HELPER) {
-      if ($("status").textContent === IDLE) showStatus(OLD_HELPER);
-      IDLE = OLD_HELPER;
-    }
+    if ((reply.helper ?? 0) < newHelper?.number) showOldHelper(reply.helper);
     showJobs(reply.jobs.filter((job) => job.mode !== "update" && !closed.has(job.id)));
     showUpdate(reply.jobs.filter((job) => job.mode === "update").at(-1));
-    setTimeout(ask, 500, "status");
+    nextStatus = setTimeout(ask, 500, "status");
   } else if (reply.action === "stats" || reply.action === "reset-stats") {
     showStats(reply);
   } else if (reply.action === "version") {
@@ -295,9 +304,33 @@ helper.onMessage.addListener((reply) => {
     else showUpdateText(reply.error, true);
   } else if (reply.action === "extension") {
     showExtension(reply);
+  } else if (reply.action === "update-helper") {
+    $("helper-text").textContent = reply.ok ? "Updated" : reply.error;
+    $("helper-row").classList.toggle("error", !reply.ok);
+    $("update-helper").hidden = reply.ok;
+    $("update-helper").disabled = false;
+    // The connection still runs the old one.
+    if (reply.ok) connect();
   }
+}
+
+function showOldHelper(number = 0) {
+  if (number >= 6) {
+    $("helper-row").hidden = false;
+  } else if (IDLE !== OLD_HELPER) {
+    // Those cannot replace themselves.
+    if ($("status").textContent === IDLE) showStatus(OLD_HELPER);
+    IDLE = OLD_HELPER;
+  }
+}
+
+$("update-helper").addEventListener("click", () => {
+  $("update-helper").disabled = true;
+  $("helper-row").classList.remove("error");
+  $("helper-text").textContent = "Updating…";
+  ask("update-helper", { code: newHelper.code });
 });
-ask("status");
+connect();
 
 function createCard(id) {
   const card = document.createElement("div");
@@ -446,7 +479,7 @@ function showStats({ ok, since, kinds, sites, biggest, seconds }) {
   $("stats-body").hidden = $("reset-stats").hidden = !files;
   $("stats-empty").hidden = Boolean(files);
   $("stats-empty").textContent = ok ? "Nothing yet. Counting starts now."
-    : "The helper is outdated: run the installer again.";
+    : "The downloader is outdated: run the installer again.";
   if (!files) return;
   const [size, text] = $("stats-total").children;
   size.textContent = formatSize(bytes);

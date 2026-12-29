@@ -4,20 +4,21 @@
 
 - **Instagram and TikTok:** posts, reels and stories on Instagram and videos on TikTok can be downloaded, also right from
   TikTok's "For You" feed. Whatever plays without a login can be downloaded without one.
-- The helper changed: run the installer once more.
+- **Update downloader:** the panel can now update the part on your PC that saves the videos with one click. For this version,
+  run the installer once more; after that, the button does it.
 
 ## 1.21
 
 - **Whole playlists:** on a YouTube video that plays from a playlist, the panel can download all of it as mp4 or mp3, into a
   folder of its own. It shows the number of videos and an estimate of the total size.
 - Fixed button texts that ran over the edge while trimming.
-- The helper changed: run the installer once more.
+- The downloader changed: run the installer once more.
 
 ## 1.20
 
 - **Statistics:** the new chart icon shows how much you have downloaded, by type and site. Only totals are kept, only on your PC.
 - Sizes under 1 MB are shown in KB.
-- The helper changed: run the installer once more.
+- The downloader changed: run the installer once more.
 
 ## 1.19
 

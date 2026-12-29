@@ -9,8 +9,8 @@ Adds a download button to Firefox's address bar on YouTube, Twitter/X, Reddit, I
   current"; do the same for the end. The times are kept while Firefox is open.
 - **The cog** in the panel opens settings: color, file names, quality, subtitles, SponsorBlock
   and more.
-- **The chart icon** shows statistics: how much you have downloaded, by type and site. The helper keeps only these totals, on
-  your PC, without any titles or links, and sends nothing anywhere.
+- **The chart icon** shows statistics: how much you have downloaded, by type and site. Only these totals are kept, on
+  your PC, without any titles or links, and nothing is sent anywhere.
 - **Running downloads** show their progress in the panel, with a button to cancel. They continue when it is closed.
 - **Playlists:** on a YouTube video that plays from a playlist, the panel can also download all of it as mp4 or mp3. The
   files go into a folder with the playlist's name, numbered in order. If you try again later, videos that are already
@@ -37,7 +37,7 @@ Download **[ytdlp-menu.zip](https://github.com/ChaboChiken/ytdlp-menu/releases/l
     unzip ytdlp-menu.zip
     ./ytdlp-menu/install.sh
 
-Do not run it with sudo; it asks for your password itself. At the end, Firefox asks whether to add the extension.
+Do not run it with sudo; it asks for your password itself if it needs it. At the end, Firefox asks whether to add the extension.
 
 It downloads the extension signed by Mozilla, yt-dlp and Deno from their official GitHub releases (about 90 MB), and
 installs ffmpeg, gifsicle, curl and unzip from your distribution if they are missing.
@@ -65,15 +65,15 @@ If something goes wrong:
 
 - **The extension** updates itself: Firefox looks for a new version about once a day and installs it without a restart.
   **Check for updates** at the top of the panel's settings does it right away.
-- **The helper** is updated by downloading the zip again and running its installer. The panel says so when that is
-  necessary. With a clone of this repository, `git pull` does instead of the download.
+- **The downloader** is the part on your PC that runs yt-dlp and saves the videos (`ytdlp_menu.py`), since Firefox does not
+  let extensions do that. When there is a new one, the panel shows **Update downloader**; one click installs it. Only copies from before 1.22 need the installer once more: download the zip again and run it.
 - **yt-dlp** has its own **Update** button in the panel's settings.
 
 ## Try out changes
 
 The installers normally add the released extension. `./install.sh --from-source` adds the one in this folder instead,
 which only the Firefox packages of Debian (firefox-esr), Arch and CachyOS allow. `install.bat -FromSource` installs only
-the helper. In any Firefox, the extension can be loaded until you quit it: open `about:debugging#/runtime/this-firefox`,
+the downloader. In any Firefox, the extension can be loaded until you quit it: open `about:debugging#/runtime/this-firefox`,
 click **Load Temporary Add-on** and choose `extension/manifest.json`.
 
 A new version number in `extension/manifest.json` on the main branch starts `.github/workflows/release.yml`, which tests it
@@ -83,7 +83,7 @@ release page.
 ## Good to know
 
 - **Firefox says it collects browsing activity.** Mozilla requires that notice because the extension hands the video's
-  address to the helper on your own PC. Nothing is sent to the people who made it.
+  address to the downloader on your own PC. Nothing is sent to the people who made it.
 - **It uses your Firefox logins.** yt-dlp reads your Firefox cookies, so downloads run as your account on these
   sites. Very heavy use can get an account restricted, above all on Instagram.
 - **Downloads stopped working?** Sites change often. Click **Update** in the panel's settings, or update yt-dlp by hand:
