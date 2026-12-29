@@ -60,9 +60,12 @@ jobs:
             '{addons: {"ytdlp-menu@local": {updates: [{version: $version, update_link: $link, update_hash: $hash, applications: {gecko: $gecko}}]}}}' \
             > updates.json
           cat updates.json
+          # Everything needed for an installation; the installers prefer a newer signed copy if there is one.
+          git archive --prefix=ytdlp-menu/ --add-file=ytdlp-menu-signed.xpi -o ytdlp-menu.zip HEAD \
+            README.md extension install.bat install.ps1 install.sh uninstall.bat uninstall.sh ytdlp_menu.py
+          sed "s/VERSION/$VERSION/" .github/release-notes.md > notes.md
           # A draft first, so that nobody gets a release without its files.
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION" \
-            --notes "Firefox installs this version by itself. For a first installation, see the README."
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id")
           upload() { # <file> <type>; Firefox only offers to install the extension if it is sent with the right type
             curl -fsS -o /dev/null -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $2" --data-binary "@$1" \
@@ -70,4 +73,5 @@ jobs:
           }
           upload ytdlp-menu-signed.xpi application/x-xpinstall
           upload updates.json application/json
+          upload ytdlp-menu.zip application/zip
           gh release edit "v$VERSION" --draft=false --latest

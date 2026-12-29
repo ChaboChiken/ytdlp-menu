@@ -21,11 +21,12 @@ Files go where Firefox saves downloads, and it asks for a folder if Firefox is s
 
 Works with regular Firefox, version 140 or newer. Snap and Flatpak versions are not supported.
 
-    git clone https://github.com/ChaboChiken/ytdlp-menu.git ~/ytdlp-menu
-    ~/ytdlp-menu/install.sh
+Download **[ytdlp-menu.zip](https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu.zip)**, then:
 
-Without git, use **Code > Download ZIP** on the GitHub page, unpack it and run its `install.sh`. Do not run it with sudo;
-it asks for your password itself. At the end, Firefox asks whether to add the extension.
+    unzip ytdlp-menu.zip
+    ./ytdlp-menu/install.sh
+
+Do not run it with sudo; it asks for your password itself. At the end, Firefox asks whether to add the extension.
 
 It downloads the extension signed by Mozilla, yt-dlp and Deno from their official GitHub releases (about 90 MB), and
 installs ffmpeg, gifsicle, curl and unzip from your distribution if they are missing.
@@ -34,7 +35,7 @@ installs ffmpeg, gifsicle, curl and unzip from your distribution if they are mis
 
 You need the normal Firefox, version 140 or newer, from mozilla.org. The Microsoft Store version has not been tested.
 
-1. **Get the files:** click **Code > Download ZIP** on the GitHub page.
+1. **Download [ytdlp-menu.zip](https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu.zip)**.
 2. **Unpack the whole zip** (right-click > Extract All). The installer does not work from inside the zip.
 3. **Double-click `install.bat`.** If Windows warns about an unknown publisher, choose **More info > Run anyway**. It
    needs no administrator rights, but Windows may ask for permission while it installs Python, yt-dlp, ffmpeg and Deno
@@ -52,8 +53,8 @@ If something goes wrong:
 
 - **The extension** updates itself: Firefox looks for a new version about once a day and installs it without a restart.
   **Check for updates** at the top of the panel's settings does it right away.
-- **The helper** is updated by running the installer again: `git -C ~/ytdlp-menu pull` and `~/ytdlp-menu/install.sh` on
-  Linux, or a freshly downloaded zip on Windows. The panel says so when that is necessary.
+- **The helper** is updated by downloading the zip again and running its installer. The panel says so when that is
+  necessary. With a clone of this repository, `git pull` does instead of the download.
 - **yt-dlp** has its own **Update** button in the panel's settings.
 
 ## Try out changes
