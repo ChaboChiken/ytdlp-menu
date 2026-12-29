@@ -11,6 +11,8 @@ Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit
   and more.
 - **Running downloads** show their progress in the panel, with a button to cancel. They continue when it is closed.
 - **Middle-click** the button to download the mp4 right away.
+- **On Twitter/X**, posts with a video or GIF have a download button beside the share button. One click saves videos as mp4
+  and GIFs as GIF.
 - **Right-click** a video link for "Download with yt-dlp (mp4)".
 
 Files go where Firefox saves downloads, and it asks for a folder if Firefox is set to always ask.

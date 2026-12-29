@@ -1,0 +1,41 @@
+/* The class is named twice so that these rules win over those of the site. */
+.ytdlp-menu-download.ytdlp-menu-download {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: var(--size);
+  height: var(--size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+/* The round highlight behind the site's own buttons; it also makes the button easier to hit. */
+.ytdlp-menu-download.ytdlp-menu-download::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+.ytdlp-menu-download.ytdlp-menu-download:hover, .ytdlp-menu-download.ytdlp-menu-download:focus-visible, .ytdlp-menu-download.ytdlp-menu-download[data-state="starting"] { color: rgb(29, 155, 240); }
+.ytdlp-menu-download.ytdlp-menu-download:hover::before, .ytdlp-menu-download.ytdlp-menu-download:focus-visible::before { background: rgba(29, 155, 240, 0.1); }
+.ytdlp-menu-download.ytdlp-menu-download:focus-visible { outline: none; }
+.ytdlp-menu-download.ytdlp-menu-download:focus-visible::before { outline: 2px solid rgb(29, 155, 240); }
+.ytdlp-menu-download.ytdlp-menu-download[data-state="done"] { color: rgb(0, 186, 124); }
+.ytdlp-menu-download.ytdlp-menu-download[data-state="failed"] { color: rgb(244, 33, 46); }
+.ytdlp-menu-download.ytdlp-menu-download svg {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.ytdlp-menu-download.ytdlp-menu-download[data-state="starting"] svg { animation: ytdlp-menu-pulse 0.7s ease-in-out infinite alternate; }
+@keyframes ytdlp-menu-pulse { to { opacity: 0.35; } }
