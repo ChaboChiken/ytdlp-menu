@@ -42,7 +42,9 @@ browser.storage.local.get("color").then(({ color = null }) => applyColor(color))
 
 // ---- Page ----
 
-const currentTab = browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => tab);
+// Its url and title are those of the video, also where the tab's address does not tell which one it is.
+const currentTab = browser.tabs.query({ active: true, currentWindow: true }).then(async ([{ id, url, title }]) =>
+  ({ id, ...await browser.runtime.sendMessage({ action: "video", tab: { id, url, title } }) }));
 
 function youtubeId(url) {
   if (!url.hostname.endsWith("youtube.com")) return null;

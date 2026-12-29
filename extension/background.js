@@ -1,7 +1,9 @@
 "use strict";
 
 // Video pages are the same ones the address bar button appears on; the rest are link-only short URLs.
-const VIDEO_PAGES = browser.runtime.getManifest().page_action.show_matches;
+// TikTok's feeds are left out: links to them are not links to a video.
+const VIDEO_PAGES = browser.runtime.getManifest().page_action.show_matches
+  .filter((pattern) => !pattern.includes("tiktok.com") || pattern.includes("/video/"));
 
 browser.menus.create({
   id: "link",
@@ -23,8 +25,21 @@ for (const [id, title] of Object.entries(OPTIONS)) {
   browser.menus.create({ id, title, contexts: ["page_action"] });
 }
 
+// TikTok's pages that show one video after another at the same address.
+function isFeed(address) {
+  const { hostname, pathname } = new URL(address);
+  return /(^|\.)tiktok\.com$/.test(hostname) && /^\/(foryou|following|friends)?\/?$/.test(pathname);
+}
+
+// The address and title of the video that a tab shows.
+async function videoOf({ id, url, title }) {
+  const [found] = isFeed(url) ? await browser.tabs.executeScript(id, { file: "tiktok.js" }).catch(() => []) : [];
+  return found ?? { url, title };
+}
+
 // Resolves to an error message, or null once the download has started.
 async function start(url, mode, trim = null, playlist = false) {
+  if (isFeed(url)) return "Could not tell which video this is. Open it on its own page first.";
   try {
     const { settings = {} } = await browser.storage.local.get("settings");
     // Subtitles in the languages the user reads; the helper only uses them if they are switched on.
@@ -60,17 +75,20 @@ async function estimate(url) {
 }
 
 // From the panel, which shows errors itself.
-browser.runtime.onMessage.addListener(({ action, url, mode, trim, playlist }) =>
-  action === "estimate" ? estimate(url) : start(url, mode, trim, playlist));
+browser.runtime.onMessage.addListener(({ action, url, mode, trim, playlist, tab }) => {
+  if (action === "estimate") return estimate(url);
+  if (action === "video") return videoOf(tab);
+  return start(url, mode, trim, playlist);
+});
 
 browser.menus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "link") download(info.linkUrl, "mp4");
-  else download(tab.url, info.menuItemId);
+  else videoOf(tab).then(({ url }) => download(url, info.menuItemId));
 });
 
 // A normal click opens the panel; only middle-clicks arrive here.
 // Any click on the button or its menu grants activeTab, which exposes tab.url.
-browser.pageAction.onClicked.addListener((tab) => download(tab.url, "mp4"));
+browser.pageAction.onClicked.addListener((tab) => videoOf(tab).then(({ url }) => download(url, "mp4")));
 
 // ---- Address bar icon in the color chosen in the panel ----
 

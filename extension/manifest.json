@@ -63,7 +63,12 @@
       "*://*.instagram.com/reels/*",
       "*://*.instagram.com/tv/*",
       "*://*.instagram.com/stories/*/*",
-      "*://*.tiktok.com/*/video/*"
+      "*://*.tiktok.com/*/video/*",
+      "*://*.tiktok.com/",
+      "*://*.tiktok.com/?*",
+      "*://*.tiktok.com/foryou*",
+      "*://*.tiktok.com/following*",
+      "*://*.tiktok.com/friends*"
     ],
     "default_popup": "panel.html"
   }
