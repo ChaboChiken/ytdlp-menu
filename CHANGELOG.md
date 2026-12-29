@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.24
+
+- **Artist in the names of songs:** music from YouTube and YouTube Music is saved as "Artist - Song", unless the title has the
+  artist already.
+- **Playlists skip what is there, also with title-only file names:** if you add songs to a playlist and download it again, only
+  the new ones are downloaded.
+- Click **Update** when the panel offers the new downloader; the installer is not needed.
+
 ## 1.23
 
 - **Download folder:** the panel's settings can now set a folder for all downloads. Without one, they go where Firefox saves its

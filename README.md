@@ -58,9 +58,11 @@ The videos and numbers in these pictures are made up.
   your PC, without any titles or links, and nothing is sent anywhere.
 - **Running downloads** show their progress in the panel, with a button to cancel. They continue when it is closed.
 - **Playlists:** on a YouTube video that plays from a playlist, the panel can also download all of it as mp4 or mp3. The
-  files go into a folder with the playlist's name, numbered in order. If you try again later, videos that are already
-  there are skipped, unless you use title-only file names. The size shown is a rough estimate from the lengths of the
-  videos and the size of a few of them; point at the mp3 button to see its size. Mixes are endless, so they are not offered.
+  files go into a folder with the playlist's name, numbered in order. If you add videos to the playlist and download it again,
+  the ones that are already in the folder are skipped; do not rename them. The size shown is a rough estimate from the lengths
+  of the videos and the size of a few of them; point at the mp3 button to see its size. Mixes are endless, so they are not
+  offered.
+- **Songs** from YouTube and YouTube Music are saved as "Artist - Song", unless the title has the artist already.
 - **Middle-click** the button to download the mp4 right away.
 - **On Twitter/X**, posts with a video or GIF have a download button beside the share button. One click saves videos as mp4
   and GIFs as GIF.

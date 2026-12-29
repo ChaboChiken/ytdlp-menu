@@ -78,6 +78,7 @@ def main():
     shutil.copy({str(clip)!r}, file)
     sys.stdout.reconfigure(encoding="utf-8")
     print('title:"T\\u00ebst \\u65e5\\u672c"')
+    print("about:" + json.dumps({{"title": "x", "track": "x", "artists": ["J\u00f3n"], "categories": ["People & Blogs"]}}))
     print("file:" + file)
 ''', encoding="utf-8")
     (folder / "setup.py").write_text('from setuptools import setup\nsetup(name="standin", version="1", '
@@ -184,6 +185,13 @@ def test_downloads():
           and [name[:5] for name in found] == ["01 - ", "03 - "], (job, found))
     job = finish(ask(playlist)["id"])
     check("playlist again skips what is there", "2 already there" in job.get("stage", ""), job)
+    shutil.rmtree(DOWNLOADS / "List_ a_b_")
+    songs = {**playlist, "url": playlist["url"].replace("www.", "music."), "settings": {"titleOnly": True}}
+    finish(ask(songs)["id"])
+    found = sorted(path.name for path in (DOWNLOADS / "List_ a_b_").glob("*.mp4"))
+    check("artist in the names of songs", found == [f"{n} - J\u00f3n - T\u00ebst \u65e5\u672c.mp4" for n in ("01", "03")], found)
+    job = finish(ask(songs)["id"])
+    check("playlist with title-only names skips what is there", "2 already there" in job.get("stage", ""), job)
     kinds = ask({"action": "stats"})["kinds"]
     reply = ask({"url": VIDEO + "slow", "mode": "mp4"})
     time.sleep(5)

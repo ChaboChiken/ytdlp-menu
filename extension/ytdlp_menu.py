@@ -42,7 +42,7 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 # To be raised with every released change to this file. The panel offers to update an installed copy with a lower number
 # to the one that comes with the extension.
-HELPER = 8
+HELPER = 9
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it", "instagram.com", "tiktok.com")
@@ -562,7 +562,8 @@ def run_ytdlp(job, url, arguments, folder, length, *extra, info=None):
          "--progress", "--newline", "--progress-delta", "0.5", "--progress-template",
          "download:progress:%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s"
          "|%(progress.total_bytes_estimate)s|%(info.vcodec)s",
-         "--print", "before_dl:title:%(title)j", "--print", "after_move:file:%(filepath)s", *extra,
+         "--print", "before_dl:title:%(title)j",
+         "--print", "before_dl:about:%(.{title,artists,track,uploader,categories})j", "--print", "after_move:file:%(filepath)s", *extra,
          *(["--load-info-json", info] if info else ["--", url])],
         progress_reader(job, length))
     with LOG.open("a", encoding="utf-8") as log:
@@ -805,8 +806,35 @@ def run_ffmpeg(job, *arguments):
     job.run(["ffmpeg", "-v", "error", "-y", "-protocol_whitelist", "file", *arguments]).check_returncode()
 
 
-def deliver(path, folder, title_only, prefix=""):
+def artist_of(run, url):
+    """The artist to put before a song's title, or "" if it is no song or the title has the artist already."""
+    try:
+        about = json.loads(printed(run, "about")[0])
+        title, music_site = about["title"], on_site(url, "music.youtube.com")
+        if not on_site(url, *SITE_NAMES["youtube"]) or not (music_site or "Music" in (about.get("categories") or [])):
+            return ""
+        # YouTube also credits songs that only play in the background; then the track is not what the title says.
+        artists = about.get("artists") or []
+        if (about.get("track") or "").casefold() not in title.casefold():
+            artists = []
+        in_parts = re.search(r"\s[-–—|]\s|:\s", title)
+        uploader = re.sub(r"( - Topic|VEVO)$", "", about.get("uploader") or "")
+        if not artists and music_site and not in_parts and uploader not in ("Release", "Various Artists"):
+            artists = [uploader]
+        if artists and in_parts and artists[0].casefold() in title.casefold():
+            return ""
+        return ", ".join(artists[:3])
+    except (IndexError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
+def deliver(path, folder, title_only, prefix="", artist=""):
     """Move a finished file to the download folder; returns where it went."""
+    if artist:
+        # File names can have 255 bytes, and paths on Windows 260 characters.
+        room = min(60, (160 if WINDOWS else 240) - len((prefix + path.name).encode()))
+        artist = safe_name(artist, room)
+        prefix += f"{artist} - " if artist else ""
     name = prefix + path.name
     if not title_only:
         return shutil.move(path, Path(folder) / name)
@@ -911,7 +939,7 @@ def download(job, url, mode, profile, options):
     LOG.touch(mode=0o600)
     remove_leftovers(folder)
     if options["playlist"]:
-        download_playlist(job, options["playlist"], mode, folder, options["settings"])
+        download_playlist(job, url, mode, folder, options["settings"])
         return
     trim = options["trim"]
     notify(f"Downloading {'part of ' if trim else ''}{LABELS.get(mode, '')}{url}", 4)
@@ -921,8 +949,11 @@ def download(job, url, mode, profile, options):
     notify(f"Finished: {os.path.basename(done[-1])}" + (f" ({size})" if mode in ANIMATIONS else ""), 8)
 
 
-def save(job, url, mode, folder, settings, trim=None, prefix="", media=None):
-    """Download the video or videos at this address into the folder; returns the files."""
+def save(job, url, mode, folder, settings, trim=None, prefix="", media=None, page=None):
+    """Download the video or videos at this address into the folder; returns the files.
+
+    page is where the user is, if that is another address of the same video.
+    """
     animation = mode in ANIMATIONS
     if animation and trim:
         trim["end"] = min(trim["end"] or math.inf, trim["start"] + MAX_ANIMATION)
@@ -943,6 +974,7 @@ def save(job, url, mode, folder, settings, trim=None, prefix="", media=None):
             raise Failed(f"No {name} made: the video is live or longer than {MAX_ANIMATION} seconds. "
                          "Trim it in the panel first." if name else "Nothing was downloaded.")
         ranges = marked_ranges(run, mutes)
+        artist = artist_of(run, page or url)
         done = []
         try:
             if animation:
@@ -959,7 +991,7 @@ def save(job, url, mode, folder, settings, trim=None, prefix="", media=None):
                     file = mute(job, file, ranges, settings["bestAudio"])
                 if job.cancelled:
                     raise Cancelled
-                done.append(deliver(file, folder, settings["titleOnly"], prefix))
+                done.append(deliver(file, folder, settings["titleOnly"], prefix, artist))
         except (OSError, subprocess.CalledProcessError) as error:
             detail = getattr(error, "stderr", None) or str(error)
             with LOG.open("a", encoding="utf-8") as log:
@@ -984,7 +1016,7 @@ def playlist_of(url):
 
 
 def playlist_contents(run, playlist, cookies):
-    """The title of a playlist, its videos as {id: length or None} and the cookie arguments that worked.
+    """The title of a playlist, its videos as {id: length or None}, the cookie arguments that worked and {id: title}.
 
     The function run starts a command, like subprocess.run with captured text.
     """
@@ -993,13 +1025,15 @@ def playlist_contents(run, playlist, cookies):
         try:
             data = json.loads(run([*ytdlp_command(url), "--flat-playlist", "--dump-single-json", "--force-ipv4",
                                    "--encoding", "utf-8", *extra, "--", url]).stdout)
-            videos = {entry["id"]: number(str(entry.get("duration"))) for entry in data["entries"] if entry
-                      and re.fullmatch(r"[\w-]{11}", str(entry.get("id")), re.A)
-                      and entry.get("title") not in ("[Private video]", "[Deleted video]")}
+            entries = [entry for entry in data["entries"] if entry
+                       and re.fullmatch(r"[\w-]{11}", str(entry.get("id")), re.A)
+                       and entry.get("title") not in ("[Private video]", "[Deleted video]")]
+            videos = {entry["id"]: number(str(entry.get("duration"))) for entry in entries}
+            titles = {entry["id"]: str(entry.get("title") or "") for entry in entries}
         except (ValueError, KeyError, TypeError):
             continue
         if videos:
-            return str(data.get("title") or "Playlist"), videos, extra
+            return str(data.get("title") or "Playlist"), videos, extra, titles
     raise Failed("The playlist could not be read. If it is private, turn on “Use my Firefox logins” in the settings.",
                  f" (log: {LOG})")
 
@@ -1020,7 +1054,7 @@ def estimate(playlist, settings):
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
 
-    _, videos, cookies = playlist_contents(run, playlist, settings["cookies"])
+    _, videos, cookies, _ = playlist_contents(run, playlist, settings["cookies"])
     known = [video for video, length in videos.items() if length]
     if not known:
         return {"videos": len(videos)}
@@ -1046,14 +1080,58 @@ def estimate_playlist(message):
         return {"ok": False}
 
 
+def safe_name(text, size):
+    """Text of at most this many bytes that every system accepts in file names."""
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", text).encode()[:max(0, size)].decode(errors="ignore").strip(". ")
+
+
 def folder_name(title):
     """A title as a folder name that every system accepts."""
-    name = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", title)
-    name = name.encode()[:60 if WINDOWS else 150].decode(errors="ignore").strip(". ")
+    name = safe_name(title, 60 if WINDOWS else 150)
     return f"_{name}" if re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", name, re.I) else name or "Playlist"
 
 
-def download_playlist(job, playlist, mode, folder, settings):
+class Collection:
+    """Which videos of a playlist are in its folder already, also if the file names do not have their ids."""
+
+    def __init__(self, folder, ending):
+        self.folder, self.ending, self.list = folder, ending, folder / ".ytdlp-menu.json"
+        try:
+            self.names = {key: name for key, name in json.loads(self.list.read_text(encoding="utf-8")).items()
+                          if isinstance(name, str)}
+        except (OSError, ValueError, AttributeError):
+            self.names = {}
+
+    @staticmethod
+    def words(text):
+        return re.sub(r"[\W_]+", "", text).casefold()
+
+    def has(self, video, title):
+        files = {path.name for path in self.folder.glob(f"*.{self.ending}")}
+        if self.names.get(f"{video}.{self.ending}") in files or any(n.endswith(f"[{video}].{self.ending}") for n in files):
+            return True
+        # Files with title-only names from before there was a list: "01 - Title".
+        for name in sorted(files - set(self.names.values())):
+            old = re.fullmatch(r"\d+ - (.+?)( \(\d+\))?", name.removesuffix(f".{self.ending}"))
+            if old and self.words(title) and self.words(title) in (self.words(old[1]), self.words(old[1] + (old[2] or ""))):
+                self.add(video, name)
+                return True
+        return False
+
+    def add(self, video, name):
+        self.names[f"{video}.{self.ending}"] = name
+        draft = self.list.with_suffix(".new")
+        try:
+            draft.write_text(json.dumps(self.names, ensure_ascii=False, indent=0), encoding="utf-8")
+            draft.replace(self.list)
+            if WINDOWS:
+                subprocess.run(["attrib", "+h", str(self.list)], capture_output=True, **QUIET)
+        except OSError as error:  # The video itself is there.
+            with LOG.open("a", encoding="utf-8") as log:
+                log.write(f"could not write {self.list}: {error}\n")
+
+
+def download_playlist(job, page, mode, folder, settings):
     """Download the videos one by one, so that a broken one or cancelling does not affect the finished ones."""
     job.update(stage="Reading the playlist")
 
@@ -1062,24 +1140,27 @@ def download_playlist(job, playlist, mode, folder, settings):
         with LOG.open("a", encoding="utf-8") as log:
             log.write(f"{command[-1]}\nexit code {result.returncode}\n{result.stderr}\n")
         return result
-    title, videos, _ = playlist_contents(run, playlist, settings["cookies"])
+    title, videos, _, titles = playlist_contents(run, playlist_of(page), settings["cookies"])
     job.update(title=title)
     notify(f"Downloading {videos_text(len(videos))}{' as mp3' if mode == 'mp3' else ''}: {title}", 4)
     folder = Path(folder) / folder_name(title)
     folder.mkdir(exist_ok=True)
     remove_leftovers(folder)
     ending = "mp3" if mode == "mp3" else "mp4"
+    collection = Collection(folder, ending)
     done, there, failed, in_a_row = [], 0, 0, 0
     for index, video in enumerate(videos, 1):
         job.position = f"{index} of {len(videos)}"
-        # From an earlier try. With title-only names this cannot be told.
-        if any(path.name.endswith(f"[{video}].{ending}") for path in folder.iterdir()):
+        # From an earlier time.
+        if collection.has(video, titles[video]):
             there += 1
             continue
         job.update(stage="Starting", percent=None)
         try:
-            done += save(job, f"https://www.youtube.com/watch?v={video}", mode, folder, settings,
-                         prefix=f"{index:0{max(2, len(str(len(videos))))}} - ")
+            new = save(job, f"https://www.youtube.com/watch?v={video}", mode, folder, settings, page=page,
+                       prefix=f"{index:0{max(2, len(str(len(videos))))}} - ")
+            collection.add(video, os.path.basename(new[-1]))
+            done += new
             in_a_row = 0
         except Failed as error:
             failed, in_a_row, last = failed + 1, in_a_row + 1, error
