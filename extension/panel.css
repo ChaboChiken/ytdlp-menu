@@ -115,14 +115,14 @@ small { color: var(--muted); font-size: 11px; }
 /* A button with one for the whole playlist below it, together about as high as the button alone. */
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .playlist .split button { padding-block: 7px; border-radius: 8px 8px 2px 2px; }
-.playlist .split button span { display: flex; align-items: baseline; gap: 7px; }
+/* One line high: a subtitle that does not fit beside its title wraps out of sight. */
+.playlist .split button span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; height: 1.5em; line-height: 1.5; overflow: hidden; }
+.playlist .split button span > * { line-height: inherit; }
 .playlist .split button.strip { padding-block: 5px; border-radius: 2px 2px 8px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .split .strip svg { width: 16px; margin-inline: 2px; }
 .split .strip.primary svg { margin-inline: 3px; }
-.playlist .split .strip span { display: block; }
+.playlist .split .strip span { display: block; height: auto; }
 .playlist .split .strip #playlist-size { display: inline; font-weight: 400; }
-/* No room for both beside each other. */
-.playlist .grid .split b:has(.trim-note:not([hidden])) + small { display: none; }
 
 button:disabled { opacity: 0.45; cursor: default; }
 button.chosen:disabled { opacity: 1; }
