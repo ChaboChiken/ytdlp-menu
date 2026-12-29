@@ -44,8 +44,23 @@ async function download(url, mode) {
   }
 }
 
+// Estimated playlist sizes, only remembered until Firefox is closed.
+const estimates = new Map();
+async function estimate(url) {
+  const { settings = {} } = await browser.storage.local.get("settings");
+  const key = [new URL(url).searchParams.get("list"), settings.highest, settings.bestAudio].join();
+  if (!estimates.has(key)) {
+    estimates.set(key, browser.runtime.sendNativeMessage("ytdlp_menu", { action: "estimate", url, settings }));
+  }
+  const reply = await estimates.get(key).catch(() => ({ ok: false }));
+  // Incomplete ones are tried again the next time.
+  if (!reply.mp4) estimates.delete(key);
+  return reply;
+}
+
 // From the panel, which shows errors itself.
-browser.runtime.onMessage.addListener(({ url, mode, trim, playlist }) => start(url, mode, trim, playlist));
+browser.runtime.onMessage.addListener(({ action, url, mode, trim, playlist }) =>
+  action === "estimate" ? estimate(url) : start(url, mode, trim, playlist));
 
 browser.menus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === "link") download(info.linkUrl, "mp4");

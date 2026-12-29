@@ -64,7 +64,9 @@ def main():
         return print("2020.01.01")
     if "--flat-playlist" in a:
         ids = ["firstvideo1", "brokenvideo", "lastvideo_3"]
-        return print(json.dumps({{"title": "List: a/b?", "entries": [{{"id": i, "title": "x"}} for i in ids]}}))
+        return print(json.dumps({{"title": "List: a/b?", "entries": [{{"id": i, "title": "x", "duration": 100}} for i in ids]}}))
+    if "%(filesize,filesize_approx)s %(duration)s" in a:
+        return print("NA 100" if "broken" in a[-1] else "5000000 50")
     if "broken" in a[-1]:
         sys.exit("ERROR: broken")
     if "slow" in a[-1]:
@@ -174,6 +176,8 @@ def test_downloads():
     kinds = ask({"action": "stats"})["kinds"]
     check("statistics", kinds.get("gif", [0])[0] == 1 and kinds.get("webp", [0])[0] == 1 and kinds["video"][1] > 0, kinds)
     playlist = {"url": VIDEO + "firstvideo1&list=PLtest", "mode": "mp4", "playlist": True}
+    size = ask({**playlist, "action": "estimate"})
+    check("playlist size", size == {"ok": True, "videos": 3, "mp4": 3e7, "mp3": 4875000, "action": "estimate"}, size)
     job = finish(ask(playlist)["id"])
     found = sorted(path.name for path in (DOWNLOADS / "List_ a_b_").glob("*"))
     check("playlist", job.get("state") == "done" and "2 videos" in job["stage"] and "1 failed" in job["stage"]

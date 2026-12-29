@@ -585,7 +585,15 @@ async function showPlaylist() {
   document.body.classList.add("playlist");
   for (const button of document.querySelectorAll("[data-playlist]")) button.hidden = false;
   const [size] = await browser.tabs.executeScript(tab.id, { code: `(${findPlaylistSize})()` }).catch(() => []);
-  if (size) $("playlist-size").textContent = ` · ${size} videos`;
+  const show = (...parts) => { $("playlist-size").textContent = parts.filter(Boolean).map((part) => ` · ${part}`).join(""); };
+  show(size && `${size} videos`);
+  const { ok, videos, mp4, mp3 } = await browser.runtime.sendMessage({ action: "estimate", url: tab.url });
+  if (!ok) return;
+  show(size ? `${size} videos` : several(videos, "video"), mp4 && `~${formatSize(mp4)}`);
+  for (const button of document.querySelectorAll("[data-playlist]")) {
+    const bytes = { mp4, mp3 }[button.dataset.mode];
+    if (bytes) button.title = `About ${formatSize(bytes)}`;
+  }
 }
 
 // ---- Video and downloads ----

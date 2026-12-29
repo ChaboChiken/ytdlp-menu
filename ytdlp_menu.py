@@ -3,6 +3,7 @@
 import compileall, configparser, contextlib, html, json, math, os, re, secrets, shutil, signal, struct, subprocess, sys, tempfile
 import threading, time, urllib.request, zipfile
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlsplit
 
 WINDOWS = sys.platform == "win32"
@@ -873,25 +874,67 @@ def playlist_of(url):
     return playlist
 
 
-def playlist_contents(job, playlist, cookies):
-    """The title of a playlist and the ids of its videos."""
+def playlist_contents(run, playlist, cookies):
+    """The title of a playlist, its videos as {id: length or None} and the cookie arguments that worked.
+
+    The function run starts a command, like subprocess.run with captured text.
+    """
     url = f"https://www.youtube.com/playlist?list={playlist}"
     for extra in ([["--cookies-from-browser", "firefox"]] if cookies else []) + [[]]:
-        run = job.run([*ytdlp_command(url), "--flat-playlist", "--dump-single-json", "--force-ipv4",
-                       "--encoding", "utf-8", *extra, "--", url])
-        with LOG.open("a", encoding="utf-8") as log:
-            log.write(f"{url}\nexit code {run.returncode}\n{run.stderr}\n")
         try:
-            data = json.loads(run.stdout)
-            videos = [entry["id"] for entry in data["entries"] if entry
+            data = json.loads(run([*ytdlp_command(url), "--flat-playlist", "--dump-single-json", "--force-ipv4",
+                                   "--encoding", "utf-8", *extra, "--", url]).stdout)
+            videos = {entry["id"]: number(str(entry.get("duration"))) for entry in data["entries"] if entry
                       and re.fullmatch(r"[\w-]{11}", str(entry.get("id")), re.A)
-                      and entry.get("title") not in ("[Private video]", "[Deleted video]")]
+                      and entry.get("title") not in ("[Private video]", "[Deleted video]")}
         except (ValueError, KeyError, TypeError):
             continue
         if videos:
-            return str(data.get("title") or "Playlist"), list(dict.fromkeys(videos))
+            return str(data.get("title") or "Playlist"), videos, extra
     raise Failed("The playlist could not be read. If it is private, turn on “Use my Firefox logins” in the settings.",
                  f" (log: {LOG})")
+
+
+def estimate(playlist, settings):
+    """Roughly how large a playlist will be, from the lengths of its videos and the real size of a few of them."""
+    def run(command):
+        return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=60, **QUIET)
+
+    def measure(video):
+        url = f"https://www.youtube.com/watch?v={video}"
+        try:
+            size, length = map(number, run([
+                *ytdlp_command(url), *(HIGHEST if settings["highest"] else MODES["mp4"]), "--force-ipv4", "--no-playlist",
+                "--print", "%(filesize,filesize_approx)s %(duration)s", *cookies, "--", url]).stdout.split())
+            return (size, length) if size and length else None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
+
+    _, videos, cookies = playlist_contents(run, playlist, settings["cookies"])
+    known = [video for video, length in videos.items() if length]
+    if not known:
+        return {"videos": len(videos)}
+    seconds = sum(videos[video] for video in known) / len(known) * len(videos)
+    # Spread over the whole playlist, and at the same time, since each takes some seconds.
+    count = min(4, len(known))
+    with ThreadPoolExecutor(count) as pool:
+        sizes = list(filter(None, pool.map(measure, [known[(2 * i + 1) * len(known) // (2 * count)] for i in range(count)])))
+    # yt-dlp makes mp3s with a variable bit rate: about 130 kbit/s, or 245 in the best quality.
+    result = {"videos": len(videos), "mp3": seconds * (245_000 if settings["bestAudio"] else 130_000) / 8}
+    if sizes:
+        result["mp4"] = seconds * sum(size for size, _ in sizes) / sum(length for _, length in sizes)
+    return result
+
+
+def estimate_playlist(message):
+    playlist = playlist_of(message["url"]) if allowed(message.get("url")) else None
+    if not playlist or not shutil.which("yt-dlp"):
+        return {"ok": False}
+    try:
+        return {"ok": True, **estimate(playlist, clean_settings(message.get("settings")))}
+    except (Failed, OSError, subprocess.TimeoutExpired):
+        return {"ok": False}
 
 
 def folder_name(title):
@@ -904,7 +947,13 @@ def folder_name(title):
 def download_playlist(job, playlist, mode, folder, settings):
     """Download the videos one by one, so that a broken one or cancelling does not affect the finished ones."""
     job.update(stage="Reading the playlist")
-    title, videos = playlist_contents(job, playlist, settings["cookies"])
+
+    def run(command):
+        result = job.run(command)
+        with LOG.open("a", encoding="utf-8") as log:
+            log.write(f"{command[-1]}\nexit code {result.returncode}\n{result.stderr}\n")
+        return result
+    title, videos, _ = playlist_contents(run, playlist, settings["cookies"])
     job.update(title=title)
     notify(f"Downloading {videos_text(len(videos))}{' as mp3' if mode == 'mp3' else ''}: {title}", 4)
     folder = Path(folder) / folder_name(title)
@@ -1076,6 +1125,8 @@ def answer(message):
             return {"ok": True, **read_stats()}
     if action == "reset-stats":
         return reset_stats()
+    if action == "estimate":
+        return estimate_playlist(message)
     if action == "extension":
         return extension_status(message.get("version"))
     if action == "update":

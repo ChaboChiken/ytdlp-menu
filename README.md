@@ -14,7 +14,8 @@ Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit
 - **Running downloads** show their progress in the panel, with a button to cancel. They continue when it is closed.
 - **Playlists:** on a YouTube video that plays from a playlist, the panel can also download all of it as mp4 or mp3. The
   files go into a folder with the playlist's name, numbered in order. If you try again later, videos that are already
-  there are skipped, unless you use title-only file names. Mixes are endless, so they are not offered.
+  there are skipped, unless you use title-only file names. The size shown is a rough estimate from the lengths of the
+  videos and the size of a few of them; point at the mp3 button to see its size. Mixes are endless, so they are not offered.
 - **Middle-click** the button to download the mp4 right away.
 - **On Twitter/X**, posts with a video or GIF have a download button beside the share button. One click saves videos as mp4
   and GIFs as GIF.
