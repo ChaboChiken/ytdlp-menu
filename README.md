@@ -9,6 +9,8 @@ Adds a download button to Firefox's address bar on YouTube, Twitter/X and Reddit
   current"; do the same for the end. The times are kept while Firefox is open.
 - **The cog** in the panel opens settings: color, file names, quality, subtitles, SponsorBlock
   and more.
+- **The chart icon** shows statistics: how much you have downloaded, by type and site. The helper keeps only these totals, on
+  your PC, without any titles or links, and sends nothing anywhere.
 - **Running downloads** show their progress in the panel, with a button to cancel. They continue when it is closed.
 - **Middle-click** the button to download the mp4 right away.
 - **On Twitter/X**, posts with a video or GIF have a download button beside the share button. One click saves videos as mp4

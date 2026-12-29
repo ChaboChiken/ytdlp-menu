@@ -166,6 +166,8 @@ def test_downloads():
         job = finish(ask({"url": VIDEO + mode.rjust(4, "x")[-4:], "mode": mode})["id"])
         found = [p.name for p in DOWNLOADS.glob(f"T\u00ebst \u65e5\u672c*.{ending}")]
         check(f"{mode} download", job.get("state") == "done" and found, (job, found))
+    kinds = ask({"action": "stats"})["kinds"]
+    check("statistics", kinds.get("gif", [0])[0] == 1 and kinds.get("webp", [0])[0] == 1 and kinds["video"][1] > 0, kinds)
     reply = ask({"url": VIDEO + "slow", "mode": "mp4"})
     time.sleep(5)
     status = ask({"action": "status"})["jobs"]
@@ -177,6 +179,8 @@ def test_downloads():
                            "(Get-CimInstance Win32_Process | ? { $_.Name -like 'python*' -and "
                            "$_.CommandLine -like '*sleep(77)*' }).CommandLine"], capture_output=True, text=True).stdout
     check("cancelling stops every program", not left.strip(), left)
+    check("cancelled downloads do not count", ask({"action": "stats"})["kinds"] == kinds)
+    check("resetting the statistics", ask({"action": "reset-stats"})["kinds"] == {})
     check("no leftovers", not list(DOWNLOADS.glob(".ytdlp-menu-*")), list(DOWNLOADS.glob(".ytdlp-menu-*")))
 
 

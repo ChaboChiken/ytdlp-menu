@@ -15,6 +15,9 @@
     <span id="site"></span>
     <h1 id="title"></h1>
   </div>
+  <button id="open-stats" class="icon" title="Statistics" aria-label="Statistics">
+    <svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>
+  </button>
   <button id="open-settings" class="icon" title="Settings" aria-label="Settings">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path class="teeth" d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.35 5.35l2.12 2.12M16.53 16.53l2.12 2.12M5.35 18.65l2.12-2.12M16.53 7.47l2.12-2.12"/></svg>
   </button>
@@ -104,6 +107,29 @@
     <button type="button" id="update" class="small" hidden>Update</button>
   </div>
 </form>
+</div>
+
+<div id="stats-view" hidden>
+<div class="bar">
+  <button id="close-stats" class="icon" title="Back" aria-label="Back">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+  </button>
+  <h2>Statistics</h2>
+</div>
+<div id="stats">
+  <p id="stats-empty">Loading…</p>
+  <div id="stats-body" hidden>
+    <p id="stats-total"><strong></strong><span></span></p>
+    <table id="stats-kinds"><caption>By type</caption><tbody></tbody></table>
+    <table id="stats-sites"><caption>By site</caption><tbody></tbody></table>
+    <h3>Fun facts</h3>
+    <ul id="stats-facts"></ul>
+  </div>
+  <div class="row">
+    <small>Only totals are kept, only on this PC.</small>
+    <button type="button" id="reset-stats" class="small" hidden>Reset</button>
+  </div>
+</div>
 </div>
 
 <div id="color-view" hidden>

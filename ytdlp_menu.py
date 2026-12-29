@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Firefox native messaging host: downloads a video link with yt-dlp."""
-import compileall, configparser, html, json, math, os, re, secrets, shutil, signal, struct, subprocess, sys, tempfile
+import compileall, configparser, contextlib, html, json, math, os, re, secrets, shutil, signal, struct, subprocess, sys, tempfile
 import threading, time, urllib.request, zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -12,6 +12,7 @@ if WINDOWS:
     LOG = LOCAL / "ytdlp-menu/last-download.log"
     LAST_FOLDER = LOCAL / "ytdlp-menu/last-folder"
     JOBS = LOCAL / "ytdlp-menu/jobs"
+    STATS = LOCAL / "ytdlp-menu/statistics.json"
     TOOLS = [LOCAL / "Microsoft/WinGet/Links"]
     # Keeps console windows from flashing up.
     QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW}
@@ -19,6 +20,7 @@ else:
     LOG = HOME / ".local/state/ytdlp-menu.log"
     LAST_FOLDER = HOME / ".local/state/ytdlp-menu-folder"
     JOBS = HOME / ".local/state/ytdlp-menu-jobs"
+    STATS = HOME / ".local/state/ytdlp-menu-statistics.json"
     TOOLS = [HOME / ".local/bin", HOME / ".deno/bin"]
     QUIET = {}
 CACHE = HOME / ".cache/ytdlp-menu"
@@ -38,10 +40,13 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 
 # Raised whenever the extension needs something new from this file; panel.js has the number it needs.
-HELPER = 2
+HELPER = 3
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it")
+# How the statistics name the sites and the kinds of files.
+SITE_NAMES = {"youtube": ("youtube.com", "youtu.be"), "twitter": ("twitter.com", "x.com"), "reddit": ("reddit.com", "v.redd.it")}
+KINDS = {"mp4": "video", "mp4-720": "video", "mp3": "audio", "gif": "gif", "webp": "webp"}
 # The extension only ever names one of these; it never supplies yt-dlp arguments itself.
 MODES = {
     "mp4": ["-t", "mp4"],
@@ -693,6 +698,69 @@ def deliver(path, folder, title_only):
     return shutil.move(path, target)
 
 
+@contextlib.contextmanager
+def stats_lock():
+    """Keeps downloads that end at the same moment from overwriting each other's numbers."""
+    lock = STATS.with_suffix(".lock")
+    for _ in range(100):
+        try:
+            lock.mkdir(parents=True)
+            break
+        except OSError:
+            time.sleep(0.05)
+    # After five seconds, the lock is one that a crash left behind.
+    try:
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            lock.rmdir()
+
+
+def read_stats():
+    """Only totals, without anything that tells which videos they were."""
+    empty = {"since": time.time(), "kinds": {}, "sites": {}, "biggest": 0, "seconds": 0}
+    try:
+        stats = json.loads(STATS.read_text())
+        return {name: stats[name] for name in empty}
+    except (OSError, ValueError, KeyError, TypeError):
+        return empty
+
+
+def playing_time(path):
+    """In seconds, or 0 if it cannot be found out."""
+    try:
+        run = subprocess.run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration",
+                              "-of", "csv=p=0", str(path)],
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20, **QUIET)
+        return number(run.stdout.strip()) or 0
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
+
+
+def count(url, mode, paths):
+    """Add finished files to the statistics on this PC."""
+    kind = KINDS[mode]
+    site = next(name for name, hosts in SITE_NAMES.items() if on_site(url, *hosts))
+    sizes = [os.path.getsize(path) for path in paths]
+    seconds = sum(map(playing_time, paths)) if kind in ("video", "audio") else 0
+    with stats_lock():
+        stats = read_stats()
+        for group, name in (("kinds", kind), ("sites", site)):
+            files, size = stats[group].get(name, (0, 0))
+            stats[group][name] = [files + len(sizes), size + sum(sizes)]
+        stats["biggest"] = max(stats["biggest"], *sizes)
+        stats["seconds"] += seconds
+        draft = STATS.with_suffix(".new")
+        draft.write_text(json.dumps(stats))
+        draft.replace(STATS)
+
+
+def reset_stats():
+    with stats_lock():
+        STATS.unlink(missing_ok=True)
+    return {"ok": True, **read_stats()}
+
+
 def remove_leftovers(folder):
     """Delete this helper's own temporary folders that a crash or shutdown left behind over a week ago."""
     for path in Path(folder).glob(f"{WORK_PREFIX}*"):
@@ -757,6 +825,11 @@ def download(job, url, mode, profile, options):
                 log.write(f"processing failed\n{detail}\n")
             fail(job, f"The download could not be {'converted' if animation else 'finished'}.", f" (log: {LOG})")
             return
+    try:
+        count(url, mode, done)
+    except Exception as error:  # The download itself has worked, so this must not make it look failed.
+        with LOG.open("a", encoding="utf-8") as log:
+            log.write(f"not counted in the statistics: {error!r}\n")
     size = f"{sum(map(os.path.getsize, done)) / 1e6:.1f} MB"
     job.end("done", f"Finished, {size}")
     notify(f"Finished: {os.path.basename(done[-1])}" + (f" ({size})" if animation else ""), 8)
@@ -887,6 +960,11 @@ def answer(message):
         return cancel(message.get("id"))
     if action == "version":
         return {"ok": True, **version_status()}
+    if action == "stats":
+        with stats_lock():  # Windows cannot replace a file that is being read.
+            return {"ok": True, **read_stats()}
+    if action == "reset-stats":
+        return reset_stats()
     if action == "extension":
         return extension_status(message.get("version"))
     if action == "update":

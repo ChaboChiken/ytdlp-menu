@@ -249,7 +249,7 @@ const ask = (action, details = {}) => { try { helper.postMessage({ action, ...de
 const closed = new Set();
 let updateJob = null;
 // Firefox updates the extension by itself, but not the helper. This is the HELPER number in ytdlp_menu.py.
-const NEEDED_HELPER = 2;
+const NEEDED_HELPER = 3;
 
 helper.onMessage.addListener((reply) => {
   if (reply.action === "status" && reply.ok) {
@@ -260,6 +260,8 @@ helper.onMessage.addListener((reply) => {
     showJobs(reply.jobs.filter((job) => job.mode !== "update" && !closed.has(job.id)));
     showUpdate(reply.jobs.filter((job) => job.mode === "update").at(-1));
     setTimeout(ask, 500, "status");
+  } else if (reply.action === "stats" || reply.action === "reset-stats") {
+    showStats(reply);
   } else if (reply.action === "version") {
     showVersion(reply);
   } else if (reply.action === "update") {
@@ -365,6 +367,89 @@ $("update").addEventListener("click", () => {
   ask("update");
 });
 
+// ---- Statistics ----
+
+const KINDS = { video: "Videos", audio: "Audio files", gif: "GIFs", webp: "WebPs" };
+const SITE_NAMES = { youtube: "YouTube", twitter: "Twitter/X", reddit: "Reddit" };
+
+const formatCount = (n) => n.toLocaleString("en");
+const several = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
+
+function formatSize(bytes) {
+  let size = bytes / 1e6;
+  let unit = "MB";
+  for (const next of ["GB", "TB"]) if (size >= 999.5) [size, unit] = [size / 1000, next];
+  return `${size.toLocaleString("en", { maximumFractionDigits: size < 10 ? 1 : 0, minimumFractionDigits: size < 10 ? 1 : 0 })} ${unit}`;
+}
+
+function formatDuration(seconds) {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 1) return "less than a minute";
+  const [days, hours] = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24];
+  if (days) return several(days, "day") + (hours ? ` and ${several(hours, "hour")}` : "");
+  return [hours && several(hours, "hour"), minutes % 60 && several(minutes % 60, "minute")].filter(Boolean).join(" and ");
+}
+
+// One row for each name: its number of files as a bar and in figures, and their size.
+function fillTable(table, names, numbers) {
+  const most = Math.max(...Object.values(numbers).map(([files]) => files));
+  table.tBodies[0].replaceChildren(...Object.entries(names).map(([key, name]) => {
+    const [files, bytes] = numbers[key] ?? [0, 0];
+    const row = document.createElement("tr");
+    const head = document.createElement("th");
+    head.scope = "row";
+    head.textContent = name;
+    row.append(head);
+    const meter = row.insertCell();
+    meter.className = "meter";
+    if (files) {
+      meter.append(document.createElement("div"));
+      meter.firstChild.style.width = `${100 * files / most}%`;
+    }
+    row.insertCell().textContent = formatCount(files);
+    row.insertCell().textContent = files ? formatSize(bytes) : "–";
+    return row;
+  }));
+}
+
+function showStats({ ok, since, kinds, sites, biggest, seconds }) {
+  const totals = ok ? Object.values(kinds) : [];
+  const files = totals.reduce((sum, [n]) => sum + n, 0);
+  const bytes = totals.reduce((sum, [, size]) => sum + size, 0);
+  $("stats-body").hidden = $("reset-stats").hidden = !files;
+  $("stats-empty").hidden = Boolean(files);
+  $("stats-empty").textContent = ok ? "Nothing yet. Counting starts now."
+    : "The helper is outdated: run the installer again.";
+  if (!files) return;
+  const [size, text] = $("stats-total").children;
+  size.textContent = formatSize(bytes);
+  const day = new Date(since * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  text.textContent = `in ${several(files, "download")} since ${day}`;
+  fillTable($("stats-kinds"), KINDS, kinds);
+  fillTable($("stats-sites"), SITE_NAMES, sites);
+  const facts = [
+    `Your biggest download was ${formatSize(biggest)}.`,
+    seconds && `Playing it all would take ${formatDuration(seconds)}.`,
+    `It would fill ${several(Math.ceil(bytes / 1.44e6), "floppy disk")}.`,
+  ];
+  $("stats-facts").replaceChildren(...facts.filter(Boolean).map((fact) => {
+    const item = document.createElement("li");
+    item.textContent = fact;
+    return item;
+  }));
+}
+
+let resetTimer = null;
+function askReset(asking) {
+  clearTimeout(resetTimer);
+  resetTimer = asking ? setTimeout(askReset, 4000, false) : null;
+  $("reset-stats").textContent = asking ? "Really reset?" : "Reset";
+}
+$("reset-stats").addEventListener("click", () => {
+  if (resetTimer) ask("reset-stats");
+  askReset(!resetTimer);
+});
+
 // ---- Updates of this extension ----
 
 const SIGNED = "https://github.com/ChaboChiken/ytdlp-menu/releases/latest/download/ytdlp-menu-signed.xpi";
@@ -431,7 +516,7 @@ for (const [kind, [name]] of Object.entries(SEGMENTS)) {
 }
 
 function showView(name, focus) {
-  for (const view of ["download", "settings", "color", "segments"]) $(`${view}-view`).hidden = view !== name;
+  for (const view of ["download", "settings", "stats", "color", "segments"]) $(`${view}-view`).hidden = view !== name;
   $(focus).focus();
 }
 
@@ -440,6 +525,11 @@ $("open-settings").addEventListener("click", () => {
   if (!updateJob) ask("version");
 });
 $("close-settings").addEventListener("click", () => showView("download", "open-settings"));
+$("open-stats").addEventListener("click", () => {
+  showView("stats", "close-stats");
+  ask("stats");
+});
+$("close-stats").addEventListener("click", () => showView("download", "open-stats"));
 $("open-color").addEventListener("click", () => showView("color", "close-color"));
 $("close-color").addEventListener("click", () => showView("settings", "open-color"));
 $("open-segments").addEventListener("click", () => showView("segments", "close-segments"));

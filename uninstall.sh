@@ -8,6 +8,6 @@ for firefox in /usr/lib/firefox /usr/lib64/firefox /usr/lib/firefox-esr; do
   sudo rm -f "$firefox/browser/extensions/ytdlp-menu@local.xpi" "$firefox/browser/defaults/preferences/ytdlp-menu.js"
 done
 rm -rf "$HOME/.cache/ytdlp-menu" "$HOME/.local/state/ytdlp-menu-jobs"
-rm -f "$HOME/.local/state/ytdlp-menu.log" "$HOME/.local/state/ytdlp-menu-folder"
+rm -f "$HOME/.local/state/ytdlp-menu-statistics.json" "$HOME/.local/state/ytdlp-menu.log" "$HOME/.local/state/ytdlp-menu-folder"
 echo "Removed. Restart Firefox. If the extension is still listed in about:addons, remove it there.
 yt-dlp, yt-dlp-standalone and deno are still in ~/.local/bin."
