@@ -50,6 +50,11 @@ jobs:
           # It must be the same version, with Mozilla's signature.
           [ "$(unzip -p ytdlp-menu-signed.xpi manifest.json | jq -r .version)" = "$VERSION" ]
           unzip -l ytdlp-menu-signed.xpi | grep -q META-INF/mozilla.rsa
+      # Mozilla signs each version only once, so the file must not get lost if publishing fails.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed
+          path: ytdlp-menu-signed.xpi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,13 +70,24 @@ jobs:
             README.md extension install.bat install.ps1 install.sh uninstall.bat uninstall.sh ytdlp_menu.py
           sed "s/VERSION/$VERSION/" .github/release-notes.md > notes.md
           # A draft first, so that nobody gets a release without its files.
-          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id")
+          id=$(jq -n --arg tag "v$VERSION" --arg name "$VERSION" --arg sha "$GITHUB_SHA" --rawfile body notes.md \
+            '{tag_name: $tag, name: $name, target_commitish: $sha, body: $body, draft: true}' |
+            gh api "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id)
+          [ -n "$id" ]
           upload() { # <file> <type>; Firefox only offers to install the extension if it is sent with the right type
-            curl -fsS -o /dev/null -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $2" --data-binary "@$1" \
-              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$1"
+            code=$(curl -sS -o reply.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $2" \
+              --data-binary "@$1" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$1")
+            if [ "$code" != 201 ]; then echo "::error::Uploading $1 failed with $code"; cat reply.json; return 1; fi
           }
           upload ytdlp-menu-signed.xpi application/x-xpinstall
           upload updates.json application/json
           upload ytdlp-menu.zip application/zip
-          gh release edit "v$VERSION" --draft=false --latest
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true --jq .html_url
+      - name: Check what everyone gets
+        run: |
+          mkdir public && cd public
+          for file in ytdlp-menu-signed.xpi updates.json ytdlp-menu.zip; do
+            curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -O \
+              "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$file"
+            cmp "$file" "../$file"
+          done
