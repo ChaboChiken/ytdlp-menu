@@ -2,6 +2,23 @@
 
 Adds a download button to Firefox's address bar on YouTube, Twitter/X, Reddit, Instagram and TikTok videos.
 
+<p align="center">
+  <img src=".github/screenshots/download.png" width="250" align="top" alt="The panel with buttons for mp4, a smaller mp4, mp3, animated WebP and GIF">
+  <img src=".github/screenshots/playlist.png" width="250" align="top" alt="A playlist video with a running download and the trim controls open">
+  <img src=".github/screenshots/statistics.png" width="250" align="top" alt="Statistics by type and site, with fun facts">
+</p>
+
+<details>
+<summary>More screenshots: settings, SponsorBlock and colors</summary>
+<p align="center">
+  <img src=".github/screenshots/settings.png" width="250" align="top" alt="The settings">
+  <img src=".github/screenshots/sponsorblock.png" width="250" align="top" alt="Choosing what SponsorBlock cuts or mutes">
+  <img src=".github/screenshots/color.png" width="250" align="top" alt="Choosing a color">
+</p>
+</details>
+
+The videos and numbers in these pictures are made up.
+
 - **Click** the button for a panel: mp4, mp4 up to 720p, mp3, animated WebP or GIF.
 - **Animated WebP** is a moving picture like a GIF, but sharper. Discord, browsers and most current apps show it. GIF and
   WebP files are kept under 20 MB where possible, Discord's limit without Nitro; a setting turns that off.
