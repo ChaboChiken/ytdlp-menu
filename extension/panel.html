@@ -101,6 +101,13 @@
     <button type="button" id="open-color" class="swatch" title="Change the color"></button>
   </div>
   <h3>Files</h3>
+  <div class="row" id="folder-row">
+    <label for="choose-folder"><span><b>Download folder</b><small id="folder">Same as Firefox</small></span></label>
+    <button type="button" id="reset-folder" class="icon" title="Use Firefox’s folder again" aria-label="Use Firefox’s folder again" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <button type="button" id="choose-folder" class="small">Change</button>
+  </div>
   <label><span><b>Title-only file names</b><small>Leaves out the video’s ID in brackets</small></span><input type="checkbox" name="titleOnly"></label>
   <label><span><b>Cover image and details</b><small>Adds thumbnail, author and date</small></span><input type="checkbox" name="cover"></label>
   <label><span><b>Include subtitles <i class="no-trim">Not when trimming</i></b><small>In your languages, if the video has any</small></span><input type="checkbox" name="subtitles"></label>

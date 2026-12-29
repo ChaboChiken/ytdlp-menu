@@ -42,7 +42,7 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 # To be raised with every released change to this file. The panel offers to update an installed copy with a lower number
 # to the one that comes with the extension.
-HELPER = 7
+HELPER = 8
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it", "instagram.com", "tiktok.com")
@@ -298,9 +298,8 @@ def notify(text, seconds):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **QUIET)
 
 
-def ask_folder(start):
+def ask_folder(start, title="Save download in"):
     """Let the user pick a folder: None if cancelled, start if there is no dialog program."""
-    title = "Save download in"
     if WINDOWS:
         try:
             import tkinter
@@ -416,15 +415,40 @@ def user_folder(name, fallback):
     return str(HOME / fallback)
 
 
-def target_folder(profile):
-    """Where Firefox would save a download, asking if it would; None if the user cancels."""
-    prefs = firefox_prefs(profile)
+def firefox_folder(prefs):
+    """Where Firefox saves downloads, or would suggest to."""
     folder = user_folder("DOWNLOAD", "Downloads")
     choice = prefs.get("folderList", 1)
     if choice == 0:
         folder = user_folder("DESKTOP", "Desktop")
     elif choice == 2 and os.path.isdir(prefs.get("dir", "")):
         folder = prefs["dir"]
+    return folder
+
+
+def folder_problem(folder):
+    """What keeps downloads from being saved in this folder, or None."""
+    if not isinstance(folder, str) or not os.path.isabs(folder) or not os.path.isdir(folder):
+        return f"The download folder {folder} was not found. Choose another one in the panel’s settings."
+    if not os.access(folder, os.W_OK):
+        return f"Files cannot be saved in {folder}. Choose another folder in the panel’s settings."
+    return None
+
+
+def choose_folder(current):
+    """Let the user pick the folder for all downloads; without one in the reply, nothing was chosen."""
+    if not WINDOWS and not shutil.which("kdialog") and not shutil.which("zenity"):
+        return {"ok": False, "error": "Choosing a folder needs kdialog or zenity. Please install one of them."}
+    start = current if not folder_problem(current) else firefox_folder(firefox_prefs(firefox_profile() or ""))
+    chosen = ask_folder(start, "Folder for all downloads")
+    problem = chosen and folder_problem(chosen)
+    return {"ok": False, "error": problem} if problem else {"ok": True, "folder": chosen}
+
+
+def target_folder(profile):
+    """Where Firefox would save a download, asking if it would; None if the user cancels."""
+    prefs = firefox_prefs(profile)
+    folder = firefox_folder(prefs)
     if prefs.get("useDownloadDir", True):
         return folder
     recent = LAST_FOLDER.read_text() if LAST_FOLDER.exists() else prefs.get("lastDir", "")
@@ -879,7 +903,7 @@ def remove_leftovers(folder):
 
 def download(job, url, mode, profile, options):
     LOG.parent.mkdir(parents=True, exist_ok=True)
-    folder = target_folder(profile)
+    folder = options["folder"] or target_folder(profile)
     if folder is None:
         raise Cancelled
     # Only for this user: it shows what was downloaded.
@@ -1167,7 +1191,9 @@ def start_download(message):
     if not isinstance(mode, str) or mode not in MODES:
         return {"ok": False, "error": "Unknown download option."}
     options = {"settings": clean_settings(message.get("settings")), "playlist": None,
-               "media": clean_media(url, message.get("media"))}
+               "media": clean_media(url, message.get("media")), "folder": message.get("folder")}
+    if options["folder"] is not None and (problem := folder_problem(options["folder"])):
+        return {"ok": False, "error": problem}
     if message.get("playlist") is True:
         options["playlist"] = playlist_of(url)
         if not options["playlist"] or mode not in ("mp4", "mp3"):
@@ -1244,6 +1270,8 @@ def answer(message):
         return extension_status(message.get("version"))
     if action == "update":
         return start_update()
+    if action == "choose-folder":
+        return choose_folder(message.get("folder"))
     if action == "update-helper":
         return update_helper(message.get("code"))
     return {"ok": False, "error": "Unknown request."}

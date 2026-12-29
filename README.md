@@ -52,7 +52,7 @@ The videos and numbers in these pictures are made up.
   WebP files are kept under 20 MB where possible, Discord's limit without Nitro; a setting turns that off.
 - **Trim** in the panel saves only a part. Pause the video where the part should start, open the panel and click "Use
   current"; do the same for the end. The times are kept while Firefox is open.
-- **The cog** in the panel opens settings: color, file names, quality, subtitles, SponsorBlock
+- **The cog** in the panel opens settings: color, download folder, file names, quality, subtitles, SponsorBlock
   and more.
 - **The chart icon** shows statistics: how much you have downloaded, by type and site. Only these totals are kept, on
   your PC, without any titles or links, and nothing is sent anywhere.
@@ -71,7 +71,8 @@ The videos and numbers in these pictures are made up.
   profiles, open the video first. Photo posts are not supported.
 - **Right-click** a video link for "Download with yt-dlp (mp4)".
 
-Files go where Firefox saves downloads, and it asks for a folder if Firefox is set to always ask.
+Files go where Firefox saves downloads, and it asks for a folder if Firefox is set to always ask. To save them elsewhere,
+choose a **Download folder** in the panel's settings.
 
 ## Install on Linux
 

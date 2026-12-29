@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23
+
+- **Download folder:** the panel's settings can now set a folder for all downloads. Without one, they go where Firefox saves its
+  own, as before.
+- Click **Update** when the panel offers the new downloader; the installer is not needed.
+
 ## 1.22
 
 - **Instagram and TikTok:** posts, reels and stories on Instagram and videos on TikTok can be downloaded, also right from

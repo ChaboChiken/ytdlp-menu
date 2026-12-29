@@ -106,9 +106,18 @@ async function showThumbnail(tab, url) {
   $("thumb").src = source;
 }
 
-let IDLE = "Follows Firefox’s download settings";
+const FOLLOWS_FIREFOX = "Follows Firefox’s download settings";
+let IDLE = FOLLOWS_FIREFOX;
 const OLD_HELPER = "The downloader is outdated: run the installer again";
 const CONTINUES = "It continues if you close this panel";
+
+// What the last line says while there is nothing to report.
+function setIdle(text) {
+  if (IDLE === OLD_HELPER) return;
+  const shown = $("status").textContent === IDLE;
+  IDLE = text;
+  if (shown) showStatus(IDLE);
+}
 
 function showStatus(text, kind = "") {
   $("status").className = kind;
@@ -291,6 +300,7 @@ function onReply(reply) {
   if (reply.action === "status" && reply.ok) {
     // An older one would only download the video itself.
     if (reply.helper >= 4) showPlaylist();
+    $("folder-row").hidden = !(reply.helper >= 8);
     if ((reply.helper ?? 0) < newHelper?.number) showOldHelper(reply.helper);
     showJobs(reply.jobs.filter((job) => job.mode !== "update" && !closed.has(job.id)));
     showUpdate(reply.jobs.filter((job) => job.mode === "update").at(-1));
@@ -317,10 +327,9 @@ function onReply(reply) {
 function showOldHelper(number = 0) {
   if (number >= 6) {
     $("helper-row").hidden = false;
-  } else if (IDLE !== OLD_HELPER) {
+  } else {
     // Those cannot replace themselves.
-    if ($("status").textContent === IDLE) showStatus(OLD_HELPER);
-    IDLE = OLD_HELPER;
+    setIdle(OLD_HELPER);
   }
 }
 
@@ -408,7 +417,7 @@ function showVersion({ version, newest, outdated }) {
   showUpdateText(!version ? "Not installed"
     : outdated ? `${newest} is available, you have ${version}`
     : newest ? `Up to date (${version})`
-    : `Version ${version}; could not check for a newer one`);
+    : `Version ${version}; newest unknown`);
 }
 
 function showUpdate(job) {
@@ -618,6 +627,25 @@ $("segments").addEventListener("change", (event) => {
   saveSettings();
 });
 for (const id of ["settings", "segments"]) $(id).addEventListener("submit", (event) => event.preventDefault());
+
+// ---- Download folder ----
+
+function showFolder(folder) {
+  // The end of the path tells the most.
+  const parts = folder?.split(/[\\/]/).filter(Boolean) ?? [];
+  const name = parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : folder;
+  $("folder").textContent = name ?? "Same as Firefox";
+  $("folder").title = folder ?? "";
+  $("reset-folder").hidden = !folder;
+  setIdle(folder ? `Saves in ${name}` : FOLLOWS_FIREFOX);
+}
+browser.storage.local.get("folder").then(({ folder }) => showFolder(folder));
+browser.storage.onChanged.addListener((changes) => { if (changes.folder) showFolder(changes.folder.newValue); });
+$("choose-folder").addEventListener("click", () => browser.runtime.sendMessage({ action: "choose-folder" }));
+$("reset-folder").addEventListener("click", () => {
+  browser.storage.local.remove("folder");
+  $("choose-folder").focus();
+});
 
 // ---- Playlists ----
 

@@ -42,11 +42,11 @@ async function videoOf({ id, url, title }) {
 async function start({ url, mode, trim = null, playlist = false, media = null }) {
   if (isFeed(url)) return "Could not tell which video this is. Open it on its own page first.";
   try {
-    const { settings = {} } = await browser.storage.local.get("settings");
+    const { settings = {}, folder = null } = await browser.storage.local.get(["settings", "folder"]);
     // Subtitles in the languages the user reads; the helper only uses them if they are switched on.
     const languages = [...new Set(navigator.languages.map((l) => l.split("-")[0].toLowerCase()))];
     const reply = await browser.runtime.sendNativeMessage("ytdlp_menu", {
-      url, mode, trim, playlist, media, settings: { ...settings, languages },
+      url, mode, trim, playlist, media, folder, settings: { ...settings, languages },
     });
     return reply.ok ? null : reply.error;
   } catch (e) {
@@ -59,6 +59,16 @@ async function download({ url, media }, mode) {
   if (error) {
     browser.notifications.create({ type: "basic", title: "yt-dlp could not start", message: error });
   }
+}
+
+// The dialog takes the focus, which closes the panel, so the choice is handled here.
+let choosing = null;
+async function chooseFolder() {
+  const { folder = null } = await browser.storage.local.get("folder");
+  const reply = await browser.runtime.sendNativeMessage("ytdlp_menu", { action: "choose-folder", folder })
+    .catch((e) => ({ ok: false, error: e.message }));
+  if (reply.folder) await browser.storage.local.set({ folder: reply.folder });
+  if (!reply.ok) browser.notifications.create({ type: "basic", title: "The folder was not changed", message: reply.error });
 }
 
 // Estimated playlist sizes, only remembered until Firefox is closed.
@@ -78,6 +88,11 @@ async function estimate(url) {
 // From the panel, which shows errors itself.
 browser.runtime.onMessage.addListener((message) => {
   if (message.action === "estimate") return estimate(message.url);
+  if (message.action === "choose-folder") {
+    // One dialog at a time.
+    choosing ??= chooseFolder().finally(() => { choosing = null; });
+    return choosing;
+  }
   if (message.action === "video") return videoOf(message.tab);
   return start(message);
 });

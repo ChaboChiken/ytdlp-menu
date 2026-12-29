@@ -1,5 +1,5 @@
 """Tests the installed helper and the extension on Windows, in real Firefox. Run by .github/workflows/windows.yml."""
-import json, os, shutil, struct, subprocess, sys, tempfile, time, traceback, urllib.request, winreg
+import ctypes, json, os, shutil, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
 from pathlib import Path
 from selenium import webdriver
 from selenium.common.exceptions import WebDriverException
@@ -201,6 +201,33 @@ def test_downloads():
     check("no leftovers", not list(DOWNLOADS.glob(".ytdlp-menu-*")), list(DOWNLOADS.glob(".ytdlp-menu-*")))
 
 
+def test_folder():
+    folder = Path.home() / "Vid\u00e9os \u65e5\u672c"
+    folder.mkdir()
+    link = {"url": VIDEO + "ownfolder", "mode": "mp4"}
+    job = finish(ask({**link, "folder": str(folder)})["id"])
+    check("own download folder", job.get("state") == "done" and len(list(folder.glob("*.mp4"))) == 1
+          and not list(DOWNLOADS.glob("*ownfolder*")), (job, list(folder.iterdir())))
+    reply = ask({**link, "folder": str(folder / "gone")})
+    check("missing download folder", "was not found" in reply.get("error", ""), reply)
+    # Presses OK in the real dialog, which chooses the folder that it starts in.
+    answers = []
+    asking = threading.Thread(target=lambda: answers.append(ask({"action": "choose-folder", "folder": str(folder)})))
+    asking.start()
+    window = 0
+    for _ in range(40):
+        window = ctypes.windll.user32.FindWindowW(None, "Folder for all downloads")
+        if window:
+            time.sleep(2)
+            ctypes.windll.user32.PostMessageW(window, 0x111, 1, 0)
+            asking.join(3)
+        if not asking.is_alive():
+            break
+        time.sleep(0.5)
+    asking.join(60)
+    check("folder dialog", window and answers and answers[0].get("folder") == str(folder), (window, answers))
+
+
 def test_helper_update():
     installed = Path(host()).with_name("ytdlp_menu.py")
     code = installed.read_bytes().decode()
@@ -222,7 +249,7 @@ def test_helper_update():
 
 
 # The first runs inside GitHub's own process group, which programs are not allowed to leave.
-for test in ((test_real_ytdlp,) if "--inside" in sys.argv else (install_stand_in, test_firefox, test_downloads, test_helper_update)):
+for test in ((test_real_ytdlp,) if "--inside" in sys.argv else (install_stand_in, test_firefox, test_downloads, test_folder, test_helper_update)):
     try:
         test()
     except Exception as error:
