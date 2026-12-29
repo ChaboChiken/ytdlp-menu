@@ -2,19 +2,47 @@
 
 Adds a download button to Firefox's address bar on YouTube, Twitter/X, Reddit, Instagram and TikTok videos.
 
-<p align="center">
-  <img src=".github/screenshots/download.png" width="250" align="top" alt="The panel with buttons for mp4, a smaller mp4, mp3, animated WebP and GIF">
-  <img src=".github/screenshots/playlist.png" width="250" align="top" alt="A playlist video with a running download and the trim controls open">
-  <img src=".github/screenshots/statistics.png" width="250" align="top" alt="Statistics by type and site, with fun facts">
-</p>
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src=".github/screenshots/download.png" alt="The panel with buttons for mp4, a smaller mp4, mp3, animated WebP and GIF"><br>
+      <b>Download</b><br>
+      One click on the address bar button opens this. Pick a format and the download starts.
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/screenshots/playlist.png" alt="A playlist video with a running download and the trim controls open"><br>
+      <b>Trim and playlists</b><br>
+      Save only the part you want, or grab the whole playlist at once. Running downloads show their progress at the top.
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/screenshots/statistics.png" alt="Statistics by type and site, with fun facts"><br>
+      <b>Statistics</b><br>
+      See how much you have downloaded, by type and site, with a few fun facts. The numbers never leave your PC.
+    </td>
+  </tr>
+</table>
 
 <details>
 <summary>More screenshots: settings, SponsorBlock and colors</summary>
-<p align="center">
-  <img src=".github/screenshots/settings.png" width="250" align="top" alt="The settings">
-  <img src=".github/screenshots/sponsorblock.png" width="250" align="top" alt="Choosing what SponsorBlock cuts or mutes">
-  <img src=".github/screenshots/color.png" width="250" align="top" alt="Choosing a color">
-</p>
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src=".github/screenshots/settings.png" alt="The settings"><br>
+      <b>Settings</b><br>
+      File names, quality, subtitles and more. Everything works without changing any of it.
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/screenshots/sponsorblock.png" alt="Choosing what SponsorBlock cuts or mutes"><br>
+      <b>SponsorBlock</b><br>
+      Skip the boring parts of YouTube videos: choose what is cut out, muted or left alone.
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/screenshots/color.png" alt="Choosing a color"><br>
+      <b>Color</b><br>
+      Red not your thing? Pick another color for the panel and the address bar icon.
+    </td>
+  </tr>
+</table>
 </details>
 
 The videos and numbers in these pictures are made up.
