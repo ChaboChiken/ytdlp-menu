@@ -376,6 +376,7 @@ const formatCount = (n) => n.toLocaleString("en");
 const several = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 function formatSize(bytes) {
+  if (bytes < 999500) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
   let size = bytes / 1e6;
   let unit = "MB";
   for (const next of ["GB", "TB"]) if (size >= 999.5) [size, unit] = [size / 1000, next];

@@ -761,6 +761,10 @@ def reset_stats():
     return {"ok": True, **read_stats()}
 
 
+def size_text(size):
+    return f"{size / 1e6:.1f} MB" if size >= 999_500 else f"{max(1, round(size / 1000))} KB"
+
+
 def remove_leftovers(folder):
     """Delete this helper's own temporary folders that a crash or shutdown left behind over a week ago."""
     for path in Path(folder).glob(f"{WORK_PREFIX}*"):
@@ -830,7 +834,7 @@ def download(job, url, mode, profile, options):
     except Exception as error:  # The download itself has worked, so this must not make it look failed.
         with LOG.open("a", encoding="utf-8") as log:
             log.write(f"not counted in the statistics: {error!r}\n")
-    size = f"{sum(map(os.path.getsize, done)) / 1e6:.1f} MB"
+    size = size_text(sum(map(os.path.getsize, done)))
     job.end("done", f"Finished, {size}")
     notify(f"Finished: {os.path.basename(done[-1])}" + (f" ({size})" if animation else ""), 8)
 
