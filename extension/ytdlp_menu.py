@@ -42,7 +42,7 @@ os.environ["PATH"] = os.pathsep.join([*map(str, TOOLS), os.environ.get("PATH", o
 
 # To be raised with every released change to this file. The panel offers to update an installed copy with a lower number
 # to the one that comes with the extension.
-HELPER = 9
+HELPER = 10
 # Where new versions of this extension and helper are published.
 REPO = "ChaboChiken/ytdlp-menu"
 SITES = ("youtube.com", "youtu.be", "twitter.com", "x.com", "reddit.com", "v.redd.it", "instagram.com", "tiktok.com")
@@ -64,6 +64,9 @@ HIGHEST = ["--merge-output-format", "mp4", "--remux-video", "mp4", "-S", "res,fp
 MAX_ANIMATION = 60
 # What yt-dlp says about a picture.
 NO_VIDEO = "No video formats found"
+# What it says about a picture or GIF that Reddit hosts itself: Reddit sends everything that accepts web pages from the
+# file to a page around it.
+REDDIT_PICTURE = re.compile(r"Unsupported URL: https://www\.reddit\.com/media\?url=https%3A%2F%2F\w+\.redd\.it%2F[\w-]+\.(\w+)")
 SILENT = "This video has no sound, so there is no mp3 to save."
 # The panel's settings and their defaults; "languages" is only used for subtitles.
 SETTINGS = {"titleOnly": False, "highest": False, "bestAudio": False, "subtitles": False, "cover": False,
@@ -666,7 +669,10 @@ def worked(run):
 def fetch(job, url, arguments, folder, cookies, length):
     """Run yt-dlp, retrying once; raises Failed if that does not help."""
     # Cookies first: on VPN addresses bot checks block anonymous requests.
-    run = run_ytdlp(job, url, arguments, folder, length, *(["--cookies-from-browser", "firefox"] if cookies else []))
+    extra = ["--cookies-from-browser", "firefox"] if cookies else []
+    run = run_ytdlp(job, url, arguments, folder, length, *extra)
+    if picture := REDDIT_PICTURE.search(run.stderr):
+        return fetch_gif(job, url, arguments, folder, extra, picture[1])
     first = run
     silent = "unable to obtain file audio codec" in run.stderr
     pictures = any(NO_VIDEO in line or "There is no video in this post" in line for line in errors_of(run))
@@ -677,6 +683,8 @@ def fetch(job, url, arguments, folder, cookies, length):
             notify("Download failed, retrying without cookies", 4)
         job.update(stage="Trying again", percent=None)
         run = run_ytdlp(job, url, arguments, folder, length)
+        if picture := REDDIT_PICTURE.search(run.stderr):
+            return fetch_gif(job, url, arguments, folder, [], picture[1])
     if worked(run):
         return run
     if silent:
@@ -697,6 +705,21 @@ def fetch(job, url, arguments, folder, cookies, length):
     advice = (" A newer yt-dlp is available: updating it in the panel’s settings may help."
               if not job.position and version_status()["outdated"] else "")
     raise Failed(f"Download failed.{advice} {errors[-1] if errors else ''}", f" (log: {LOG})")
+
+
+def fetch_gif(job, url, arguments, folder, extra, ending):
+    """Like fetch, for a post with a GIF that Reddit hosts itself. It is saved as it is, whole and as a .gif file."""
+    if ending.lower() != "gif":
+        raise Failed("This post has no video, only a picture.")
+    if "mp3" in arguments:
+        raise Failed(SILENT)
+    # Only the file name is kept: the other arguments are for videos.
+    run = run_ytdlp(job, url, ["-f", "b", *arguments[arguments.index("-o"):]], folder, None,
+                    "--add-headers", "Accept:*/*", *extra)
+    if not worked(run):
+        errors = errors_of(run)
+        raise Failed(f"The GIF could not be downloaded. {errors[-1] if errors else ''}", f" (log: {LOG})")
+    return run
 
 
 def fail(job, text, popup_only=""):
@@ -778,6 +801,34 @@ def convert(job, video, mode, any_size):
             break
         full_size = draft.stat().st_size / share
     return draft.replace(video.with_suffix(f".{mode}"))
+
+
+def from_gif(job, file, mode, trim, any_size):
+    """Turn a downloaded GIF into what was asked for; returns its path."""
+    if mode == "gif" and not trim and (any_size or file.stat().st_size <= SIZE_LIMIT):
+        return file
+    length = playing_time(file)
+    if trim and 0 < length <= trim["start"]:
+        raise Failed("The start is after the end of the GIF.")
+    if mode in ANIMATIONS and not trim and length > MAX_ANIMATION + 0.05:
+        raise Failed(f"The GIF is longer than {MAX_ANIMATION} seconds. Trim it in the panel first.")
+    # The times come after the input, since GIFs cannot be searched reliably.
+    times = ["-ss", str(trim["start"])] if trim else []
+    if trim and trim["end"] is not None:
+        times += ["-to", str(trim["end"])]
+    if mode in ANIMATIONS:
+        if not trim:
+            return convert(job, file, mode, any_size)
+        # Without loss, as this is converted once more.
+        part = file.with_suffix(".mkv")
+        run_ffmpeg(job, "-i", str(file), *times, "-c:v", "ffv1", str(part))
+        return convert(job, part, mode, any_size)
+    # Most players need even sizes and this pixel format.
+    share = "min(1,720/min(iw,ih))" if mode == "mp4-720" else "1"
+    video = file.with_suffix(".mp4")
+    run_ffmpeg(job, "-i", str(file), *times, "-vf", f"scale='max(2,trunc(iw*{share}/2)*2)':'max(2,trunc(ih*{share}/2)*2)'",
+               "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(video))
+    return video
 
 
 def cut(job, video, trim, exact):
@@ -981,7 +1032,10 @@ def save(job, url, mode, folder, settings, trim=None, prefix="", media=None, pag
                 job.update(stage=f"Converting to {name}", percent=None)
                 notify(f"Converting to {name}", 4)
             for file in files:
-                if animation:
+                if file.suffix == ".gif":
+                    job.update(stage="Converting", percent=None)
+                    file = from_gif(job, file, mode, trim, settings["largeAnimations"])
+                elif animation:
                     file = convert(job, file, mode, settings["largeAnimations"])
                 elif cut_locally(trim):
                     job.update(stage="Trimming", percent=None)

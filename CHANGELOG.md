@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25
+
+- **GIFs on Reddit:** posts with a real GIF instead of a video failed with "Unsupported URL". They can be downloaded now. As a
+  GIF, you get the original file if it is under the size limit.
+- Click **Update** when the panel offers the new downloader; the installer is not needed.
+
 ## 1.24
 
 - **Artist in the names of songs:** music from YouTube and YouTube Music is saved as "Artist - Song", unless the title has the
